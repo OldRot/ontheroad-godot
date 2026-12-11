@@ -1,0 +1,180 @@
+extends Node3D
+
+const ROCK_SCENE := preload("res://scenes/rock.tscn")
+const TERRAIN_SHADER := preload("res://shaders/terrain_weather.gdshader")
+const TREE_SHADER := preload("res://shaders/tree_weather.gdshader")
+
+func _ready() -> void:
+	_add_ground()
+	_add_road()
+	_add_hill()
+	_add_mud()
+	_add_rocks()
+	_add_trees()
+	_add_markers()
+
+func _add_ground() -> void:
+	_add_static_box(
+		Vector3(0.0, -0.35, 0.0),
+		Vector3(110.0, 0.7, 150.0),
+		Color(0.33, 0.39, 0.22),
+		"Ground",
+		"grass"
+	)
+
+func _add_road() -> void:
+	_add_static_box(
+		Vector3(0.0, 0.03, 5.0),
+		Vector3(14.0, 0.12, 105.0),
+		Color(0.24, 0.25, 0.23),
+		"PackedRoad",
+		"road"
+	)
+
+func _add_hill() -> void:
+	var hill := _add_static_box(
+		Vector3(0.0, 0.85, -28.0),
+		Vector3(28.0, 1.5, 24.0),
+		Color(0.38, 0.43, 0.25),
+		"Hill"
+	)
+	hill.rotation_degrees = Vector3(10.0, 0.0, 0.0)
+
+func _add_mud() -> void:
+	_add_static_box(
+		Vector3(13.0, 0.07, 12.0),
+		Vector3(18.0, 0.16, 20.0),
+		Color(0.25, 0.19, 0.12),
+		"Mud",
+		"mud"
+	)
+
+func _add_rocks() -> void:
+	var rock_positions := [
+		Vector3(-15.0, 0.65, -7.0),
+		Vector3(-11.0, 0.45, -12.0),
+		Vector3(-18.0, 0.85, -16.0),
+		Vector3(15.0, 0.55, -9.0),
+		Vector3(19.0, 0.75, -13.0),
+		Vector3(17.0, 0.40, -18.0),
+	]
+	for index in range(rock_positions.size()):
+		var rock := ROCK_SCENE.instantiate()
+		rock.position = rock_positions[index]
+		rock.rotation_degrees = Vector3(
+			float(index % 3) * 7.0,
+			fmod(float(index * 47), 360.0),
+			float(index % 2) * 5.0
+		)
+		rock.set_meta("surface_type", "rock")
+		add_child(rock)
+
+func _add_trees() -> void:
+	var tree_positions := [
+		Vector3(-28.0, 0.0, 25.0), Vector3(-31.0, 0.0, 8.0),
+		Vector3(-26.0, 0.0, -18.0), Vector3(-35.0, 0.0, -36.0),
+		Vector3(28.0, 0.0, 28.0), Vector3(31.0, 0.0, 4.0),
+		Vector3(26.0, 0.0, -22.0), Vector3(36.0, 0.0, -42.0),
+	]
+	for index in range(tree_positions.size()):
+		_add_tree(tree_positions[index], index)
+
+func _add_tree(position: Vector3, index: int) -> void:
+	var trunk := MeshInstance3D.new()
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.22
+	trunk_mesh.bottom_radius = 0.32
+	trunk_mesh.height = 3.2
+	trunk_mesh.radial_segments = 7
+	trunk.mesh = trunk_mesh
+	trunk.position = position + Vector3(0.0, 1.6, 0.0)
+	trunk.material_override = _tree_material(Color(0.27, 0.18, 0.11))
+	trunk.add_to_group("weather_tree_mesh")
+	add_child(trunk)
+
+	var crown := MeshInstance3D.new()
+	var crown_mesh := CylinderMesh.new()
+	crown_mesh.top_radius = 0.0
+	crown_mesh.bottom_radius = 1.75
+	crown_mesh.height = 4.8
+	crown_mesh.radial_segments = 7
+	crown.mesh = crown_mesh
+	crown.position = position + Vector3(0.0, 4.4, 0.0)
+	crown.rotation_degrees.y = float(index) * 23.0
+	crown.material_override = _tree_material(Color(0.16, 0.34, 0.19))
+	crown.add_to_group("weather_tree_mesh")
+	add_child(crown)
+
+func _add_markers() -> void:
+	var start := MeshInstance3D.new()
+	var start_mesh := BoxMesh.new()
+	start_mesh.size = Vector3(10.0, 0.08, 1.0)
+	start.mesh = start_mesh
+	start.position = Vector3(0.0, 0.12, 24.0)
+	start.material_override = _material(Color(0.82, 0.76, 0.25))
+	add_child(start)
+
+func _add_static_box(
+	position: Vector3,
+	size: Vector3,
+	color: Color,
+	node_name: String,
+	surface_type: String = "grass"
+) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = node_name
+	body.position = position
+	body.collision_layer = 2
+	body.collision_mask = 1
+	body.set_meta("surface_type", surface_type)
+	body.set_meta("base_friction", SurfaceProfile.get_physics_friction(surface_type))
+	body.add_to_group("weather_terrain_body")
+
+	var mesh_instance := MeshInstance3D.new()
+	var box_mesh := BoxMesh.new()
+	box_mesh.size = size
+	mesh_instance.mesh = box_mesh
+	mesh_instance.material_override = _surface_material(color, surface_type)
+	mesh_instance.add_to_group("weather_surface_mesh")
+	body.add_child(mesh_instance)
+
+	var collision := CollisionShape3D.new()
+	var box_shape := BoxShape3D.new()
+	box_shape.size = size
+	collision.shape = box_shape
+	body.add_child(collision)
+
+	var physics_material := PhysicsMaterial.new()
+	physics_material.friction = SurfaceProfile.get_physics_friction(surface_type)
+	physics_material.rough = true
+	body.physics_material_override = physics_material
+	add_child(body)
+	return body
+
+func _surface_material(color: Color, surface_type: String) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = TERRAIN_SHADER
+	material.set_shader_parameter("base_color", color)
+	material.set_shader_parameter("secondary_color", color.lightened(0.12) if surface_type != "mud" else color.darkened(0.04))
+	var type_value := 0.0
+	if surface_type == "road":
+		type_value = 1.0
+	elif surface_type == "mud":
+		type_value = 2.0
+	elif surface_type == "rock":
+		type_value = 3.0
+	material.set_shader_parameter("surface_type", type_value)
+	material.set_shader_parameter("roughness_value", 0.48 if surface_type == "road" else 0.96)
+	return material
+
+func _tree_material(color: Color) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = TREE_SHADER
+	material.set_shader_parameter("base_color", color)
+	return material
+
+func _material(color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 1.0
+	return material

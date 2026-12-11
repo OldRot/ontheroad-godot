@@ -1,0 +1,13 @@
+# Godot generated data
+.godot/
+
+# Local logs and captures
+*.log
+
+# Blender temporary backups
+*.blend1
+
+# OS/editor metadata
+.DS_Store
+Thumbs.db
+.vscode/

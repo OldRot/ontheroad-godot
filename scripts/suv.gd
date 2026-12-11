@@ -1,0 +1,575 @@
+class_name OffroadSUV
+extends VehicleBody3D
+
+const VEHICLE_VISUAL_SCRIPT := preload("res://scripts/vehicle_asset_visual.gd")
+const WHEEL_STATE_SCRIPT := preload("res://scripts/wheel_state.gd")
+
+const MASS_KG := 2600.0
+const BRAKE_FORCE := 48.0
+const HANDBRAKE_FORCE := 120.0
+const RESET_DELAY := 0.65
+const WHEEL_PHYSICS_RADIUS := 0.66
+const WHEEL_VISUAL_RADIUS := 0.69
+const CONTACT_SHADOW_MAX_GAP := 0.40
+
+var _spawn_transform: Transform3D
+var _reset_timer := 0.0
+var _camera_yaw := 0.0
+var _camera_pitch := -0.16
+var _handbrake_engaged := false
+var _visual: Node3D
+var _contact_shadows: Array[MeshInstance3D] = []
+var _wheel_states: Array[WheelState] = []
+var _mechanics := VehicleDynamics.new()
+var _current_surface := "road"
+var _previous_velocity := Vector3.ZERO
+var _surface_sound: AudioStreamPlayer
+var _engine_sound: AudioStreamPlayer
+var _skid_sound: AudioStreamPlayer
+var _impact_sound: AudioStreamPlayer
+var _telemetry_timer := 0.0
+var _telemetry_samples: Array[Dictionary] = []
+var _occupant: Node3D
+var _occupant_seat := ""
+
+func _ready() -> void:
+	_spawn_transform = global_transform
+	mass = MASS_KG
+	collision_layer = 1
+	collision_mask = 2
+	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	center_of_mass = Vector3(0.0, -0.22, 0.05)
+	engine_force = 0.0
+	brake = 0.0
+	steering = 0.0
+	_build_body()
+	_build_wheels()
+	_build_audio()
+	contact_monitor = true
+	max_contacts_reported = 8
+	body_entered.connect(_on_body_entered)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _exit_tree() -> void:
+	for audio_player: AudioStreamPlayer in [_engine_sound, _surface_sound, _skid_sound, _impact_sound]:
+		if audio_player != null:
+			audio_player.stop()
+			audio_player.stream = null
+
+func _physics_process(delta: float) -> void:
+	var doors := get_doors()
+	if doors != null:
+		doors.call("set_locked", linear_velocity.length() > 0.35)
+	if _occupant == null:
+		engine_force = 0.0
+		brake = BRAKE_FORCE
+		steering = 0.0
+	_handle_reset(delta)
+	_handle_handbrake_toggle()
+	_handle_vehicle_modes()
+	_apply_driving()
+	_update_wheel_states(delta)
+	_update_contact_shadows()
+	_update_wheel_visual_conditions()
+	_update_audio(delta)
+	_update_telemetry(delta)
+	_previous_velocity = linear_velocity
+
+func _update_wheel_states(delta: float) -> void:
+	var speed := linear_velocity.length()
+	var surface_counts := {}
+	for index in range(_wheel_states.size()):
+		var wheel := _get_wheel_by_index(index)
+		if wheel == null:
+			continue
+		var detected_surface := _detect_wheel_surface(wheel)
+		_wheel_states[index].update(delta, wheel, detected_surface, speed)
+		var weather := get_tree().get_first_node_in_group("weather_system")
+		if weather != null:
+			var weather_snapshot: Dictionary = weather.call("get_weather_snapshot")
+			_wheel_states[index].apply_rain(delta, float(weather_snapshot.get("rain", 0.0)), detected_surface)
+		surface_counts[detected_surface] = int(surface_counts.get(detected_surface, 0)) + 1
+	var dominant_surface := "road"
+	var dominant_count := 0
+	for surface_name in surface_counts:
+		var count := int(surface_counts[surface_name])
+		if count > dominant_count:
+			dominant_surface = surface_name
+			dominant_count = count
+	_current_surface = dominant_surface
+
+func _detect_wheel_surface(wheel: VehicleWheel3D) -> String:
+	var contact_body := wheel.get_contact_body()
+	if contact_body == null:
+		return "grass"
+	return str(contact_body.get_meta("surface_type", "grass"))
+
+func get_wheel_states() -> Array[Dictionary]:
+	var snapshots: Array[Dictionary] = []
+	for wheel_state in _wheel_states:
+		snapshots.append(wheel_state.to_snapshot())
+	return snapshots
+
+func get_mechanics_snapshot() -> Dictionary:
+	return _mechanics.get_snapshot(linear_velocity.length() * 3.6, _current_surface)
+
+func get_surface_type() -> String:
+	return _current_surface
+
+func repair_vehicle() -> void:
+	_mechanics.repair_vehicle(_wheel_states)
+
+func refuel_vehicle() -> void:
+	_mechanics.refuel_vehicle()
+
+func shift_gear_up() -> void:
+	_mechanics.shift_up()
+
+func shift_gear_down() -> void:
+	_mechanics.shift_down()
+
+func _on_body_entered(_body: Node) -> void:
+	var impact_speed := (linear_velocity - _previous_velocity).length()
+	if impact_speed > 2.5:
+		_mechanics.apply_collision(impact_speed)
+		if _impact_sound != null:
+			_impact_sound.pitch_scale = clampf(0.65 + impact_speed * 0.08, 0.65, 1.8)
+			_impact_sound.volume_db = clampf(-18.0 + impact_speed * 1.5, -18.0, -1.0)
+			_impact_sound.play()
+		if impact_speed > 7.0:
+			for wheel_state in _wheel_states:
+				if randf() < 0.22:
+					wheel_state.puncture()
+
+func register_collision(impact_speed: float) -> void:
+	_mechanics.apply_collision(impact_speed)
+
+func puncture_wheel(index: int) -> void:
+	if index >= 0 and index < _wheel_states.size():
+		_wheel_states[index].puncture()
+
+func _build_audio() -> void:
+	_engine_sound = _make_audio_player("EngineSound", _make_engine_stream(), -18.0)
+	_surface_sound = _make_audio_player("SurfaceSound", _make_noise_stream(0.35), -28.0)
+	_skid_sound = _make_audio_player("SkidSound", _make_noise_stream(0.8), -30.0)
+	_impact_sound = _make_audio_player("ImpactSound", _make_impact_stream(), -12.0)
+	_engine_sound.play()
+	_surface_sound.play()
+	_skid_sound.play()
+
+func _make_audio_player(node_name: String, stream: AudioStream, volume_db: float) -> AudioStreamPlayer:
+	var player := AudioStreamPlayer.new()
+	player.name = node_name
+	player.stream = stream
+	player.volume_db = volume_db
+	add_child(player)
+	return player
+
+func _make_engine_stream() -> AudioStreamWAV:
+	return _make_tone_stream(0.18, 72.0, 0.38, true)
+
+func _make_noise_stream(roughness: float) -> AudioStreamWAV:
+	return _make_tone_stream(0.22, 140.0, roughness, true)
+
+func _make_impact_stream() -> AudioStreamWAV:
+	return _make_tone_stream(0.16, 55.0, 0.9, false)
+
+func _make_tone_stream(duration: float, frequency: float, noise_amount: float, looping: bool) -> AudioStreamWAV:
+	var mix_rate := 11025
+	var sample_count := int(duration * mix_rate)
+	var bytes := PackedByteArray()
+	bytes.resize(sample_count * 2)
+	var random := RandomNumberGenerator.new()
+	random.seed = int(frequency * 100.0 + noise_amount * 1000.0)
+	for index in range(sample_count):
+		var time := float(index) / mix_rate
+		var envelope := 1.0
+		if not looping:
+			envelope = 1.0 - float(index) / float(sample_count)
+		var value := sin(time * TAU * frequency) * (1.0 - noise_amount) + random.randf_range(-1.0, 1.0) * noise_amount
+		value = clampf(value * envelope, -1.0, 1.0)
+		var pcm := int(value * 32767.0)
+		bytes[index * 2] = pcm & 0xff
+		bytes[index * 2 + 1] = (pcm >> 8) & 0xff
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = mix_rate
+	stream.stereo = false
+	stream.data = bytes
+	if looping:
+		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		stream.loop_begin = 0
+		stream.loop_end = sample_count
+	return stream
+
+func _update_audio(_delta: float) -> void:
+	if _engine_sound != null:
+		_engine_sound.pitch_scale = clampf(0.65 + _mechanics.engine_rpm / 4200.0, 0.65, 2.4)
+		var throttle := 0.0
+		if _has_driver():
+			throttle = Input.get_action_strength("drive_forward")
+		_engine_sound.volume_db = lerpf(-24.0, -10.0, clampf(throttle, 0.0, 1.0))
+	var max_slip := 0.0
+	for wheel_state in _wheel_states:
+		max_slip = maxf(max_slip, float(wheel_state.slip))
+	if _skid_sound != null:
+		_skid_sound.volume_db = lerpf(-40.0, -8.0, max_slip)
+	if _surface_sound != null:
+		var speed_volume := clampf(linear_velocity.length() / 28.0, 0.0, 1.0)
+		_surface_sound.volume_db = lerpf(-40.0, -19.0, speed_volume)
+		_surface_sound.pitch_scale = 0.75 + speed_volume * 0.65
+
+func _update_telemetry(delta: float) -> void:
+	_telemetry_timer += delta
+	if _telemetry_timer < 1.0:
+		return
+	_telemetry_timer = 0.0
+	var sample := get_mechanics_snapshot()
+	sample["wheel_states"] = get_wheel_states()
+	_telemetry_samples.append(sample)
+	if _telemetry_samples.size() > 120:
+		_telemetry_samples.remove_at(0)
+
+func get_telemetry() -> Array[Dictionary]:
+	return _telemetry_samples.duplicate()
+
+func _update_wheel_visual_conditions() -> void:
+	var weather := get_tree().get_first_node_in_group("weather_system")
+	if weather != null and _visual != null:
+		var weather_snapshot: Dictionary = weather.call("get_weather_snapshot")
+		_visual.call("set_weather", float(weather_snapshot.get("wetness", 0.0)), float(weather_snapshot.get("rain", 0.0)))
+	var average_mud := 0.0
+	for state in _wheel_states:
+		average_mud += float(state.mud)
+	if not _wheel_states.is_empty():
+		average_mud /= float(_wheel_states.size())
+	if _visual != null:
+		_visual.call("set_damage_level", float(_mechanics.damage), average_mud)
+		for wheel_index in range(_wheel_states.size()):
+			var wheel_state: Variant = _wheel_states[wheel_index]
+			_visual.call("set_wheel_mud", wheel_index, float(wheel_state.mud))
+
+func _update_contact_shadows() -> void:
+	if _contact_shadows.is_empty():
+		return
+	var space_state := get_world_3d().direct_space_state
+	for index in range(_contact_shadows.size()):
+		var shadow := _contact_shadows[index]
+		var wheel := _get_wheel_by_index(index)
+		if wheel == null:
+			shadow.visible = false
+			continue
+		var origin := wheel.global_position + Vector3.UP * 0.25
+		var query := PhysicsRayQueryParameters3D.create(origin, origin + Vector3.DOWN * 2.0)
+		query.collision_mask = 2
+		query.exclude = [get_rid()]
+		var hit := space_state.intersect_ray(query)
+		if hit.is_empty():
+			shadow.visible = false
+			continue
+		var ground_y: float = hit.position.y
+		var wheel_bottom := wheel.global_position.y - WHEEL_PHYSICS_RADIUS
+		var gap := maxf(wheel_bottom - ground_y, 0.0)
+		var contact_strength := 1.0 - clampf(gap / CONTACT_SHADOW_MAX_GAP, 0.0, 1.0)
+		shadow.visible = contact_strength > 0.01
+		shadow.global_position = Vector3(wheel.global_position.x, ground_y + 0.018, wheel.global_position.z)
+		shadow.scale = Vector3.ONE * lerpf(0.62, 1.0, contact_strength)
+		var material := shadow.material_override as StandardMaterial3D
+		if material != null:
+			material.albedo_color.a = lerpf(0.0, 0.42, contact_strength)
+
+func _get_wheel_by_index(index: int) -> VehicleWheel3D:
+	var wheel_index := 0
+	for child in get_children():
+		if child is VehicleWheel3D:
+			if wheel_index == index:
+				return child
+			wheel_index += 1
+	return null
+
+func _process(_delta: float) -> void:
+	var camera := get_tree().get_first_node_in_group("vehicle_camera") as Camera3D
+	if camera != null and _visual != null:
+		_visual.call("set_lod", camera.global_position.distance_to(global_position) >= 38.0)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_camera_yaw = wrapf(_camera_yaw - event.relative.x * 0.003, -PI, PI)
+		_camera_pitch = clampf(_camera_pitch - event.relative.y * 0.0025, -0.55, 0.22)
+
+func _handle_reset(delta: float) -> void:
+	if _reset_timer > 0.0:
+		_reset_timer -= delta
+		return
+	if Input.is_action_just_pressed("reset_vehicle"):
+		reset_vehicle()
+
+func is_handbrake_engaged() -> bool:
+	return _handbrake_engaged
+
+func _handle_handbrake_toggle() -> void:
+	if Input.is_action_just_pressed("toggle_handbrake"):
+		_handbrake_engaged = not _handbrake_engaged
+		_set_rear_wheel_brake(HANDBRAKE_FORCE if _handbrake_engaged else 0.0)
+
+func _set_rear_wheel_brake(force: float) -> void:
+	var wheel_index := 0
+	for child in get_children():
+		if child is VehicleWheel3D:
+			# VehicleBody3D forward is local +Z in this project, so wheel
+			# indices 0-1 are the rear axle and 2-3 are the front axle.
+			if wheel_index < 2:
+				child.brake = force
+			wheel_index += 1
+
+func can_enter_seat(seat_door: String) -> bool:
+	return seat_door == "Door_1_L"
+
+func set_occupant(occupant: Node3D, seat_door: String) -> void:
+	_occupant = occupant
+	_occupant_seat = seat_door
+
+func clear_occupant() -> void:
+	_occupant = null
+	_occupant_seat = ""
+
+func has_occupant() -> bool:
+	return _occupant != null
+
+func _has_driver() -> bool:
+	return _occupant != null and _occupant_seat == "Door_1_L"
+
+func get_occupant_seat() -> String:
+	return _occupant_seat
+
+func get_doors() -> Node:
+	if _visual == null:
+		return null
+	return _visual.call("get_doors") as Node
+
+func get_exit_position(door_name: String) -> Vector3:
+	var door := get_doors()
+	if door != null:
+		return door.call("get_exit_position", door_name, global_transform) as Vector3
+	return global_position + global_basis * Vector3(-2.0, 0.15, -1.85)
+
+func toggle_door(door_name: String) -> bool:
+	var doors := get_doors()
+	if doors == null:
+		return false
+	return bool(doors.call("toggle_door", door_name))
+
+func get_camera_yaw() -> float:
+	return _camera_yaw
+
+func get_camera_pitch() -> float:
+	return _camera_pitch
+
+func _apply_driving() -> void:
+	if not _has_driver():
+		engine_force = 0.0
+		brake = BRAKE_FORCE
+		steering = 0.0
+		constant_force = Vector3.ZERO
+		return
+	var throttle := Input.get_action_strength("drive_forward")
+	var reverse_input := Input.get_action_strength("drive_reverse")
+	var steer := Input.get_action_strength("steer_left") - Input.get_action_strength("steer_right")
+	var forward_speed := linear_velocity.dot(global_basis.z)
+	var speed_kmh := linear_velocity.length() * 3.6
+	var command: Dictionary = _mechanics.step(
+		get_physics_process_delta_time(),
+		linear_velocity.length(),
+		forward_speed,
+		throttle,
+		reverse_input,
+		steer,
+		get_wheel_states()
+	)
+	engine_force = float(command.get("engine_force", 0.0))
+	brake = float(command.get("brake_force", BRAKE_FORCE * 0.18))
+	steering = float(command.get("steering", 0.0))
+
+	_apply_surface_friction()
+	_clear_wheel_brakes()
+	if _handbrake_engaged:
+		engine_force = 0.0
+		brake = 0.0
+		_set_rear_wheel_brake(HANDBRAKE_FORCE)
+	else:
+		_set_rear_wheel_brake(0.0)
+
+	_apply_brake_distribution(reverse_input, speed_kmh)
+	_apply_rolling_resistance()
+
+func _apply_rolling_resistance() -> void:
+	if _wheel_states.is_empty():
+		return
+	var average_resistance := 0.0
+	for state in _wheel_states:
+		average_resistance += float(state.rolling_resistance)
+	average_resistance /= float(_wheel_states.size())
+	var resistance_force := average_resistance * mass * 0.25
+	if linear_velocity.length() > 0.2:
+		constant_force = -linear_velocity.normalized() * resistance_force
+	else:
+		constant_force = Vector3.ZERO
+
+func _clear_wheel_brakes() -> void:
+	for child in get_children():
+		if child is VehicleWheel3D:
+			child.brake = 0.0
+
+func _apply_surface_friction() -> void:
+	for index in range(_wheel_states.size()):
+		var wheel := _get_wheel_by_index(index)
+		if wheel == null:
+			continue
+		var state: Variant = _wheel_states[index]
+		var is_rear := index < 2
+		wheel.use_as_traction = _mechanics.drive_mode == "4WD" or is_rear
+		var diff_bonus := 0.10 if _mechanics.diff_lock and is_rear else 0.0
+		wheel.wheel_friction_slip = clampf((float(state.grip) + diff_bonus) * (1.0 - float(state.mud) * 0.18), 0.12, 1.25)
+		wheel.suspension_stiffness = lerpf(46.0, 58.0, clampf(float(state.grip) - 0.45, 0.0, 0.8))
+		wheel.damping_compression = lerpf(0.55, 0.72, clampf(float(state.mud), 0.0, 1.0))
+
+func _apply_brake_distribution(reverse_input: float, speed_kmh: float) -> void:
+	if _handbrake_engaged:
+		return
+	var braking := reverse_input > 0.0 and linear_velocity.dot(global_basis.z) > 0.4
+	if not braking:
+		return
+	var front_force := BRAKE_FORCE * 0.62
+	var rear_force := BRAKE_FORCE * 0.38
+	var wheel_index := 0
+	for child in get_children():
+		if child is VehicleWheel3D:
+			var locked: bool = bool(_mechanics.abs_active)
+			var child_force := front_force if wheel_index >= 2 else rear_force
+			if locked:
+				child_force *= 0.62
+			child.brake = child_force
+			wheel_index += 1
+
+func _handle_vehicle_modes() -> void:
+	if Input.is_action_just_pressed("toggle_drive_mode"):
+		_mechanics.drive_mode = "2WD" if _mechanics.drive_mode == "4WD" else "4WD"
+	if Input.is_action_just_pressed("toggle_diff_lock"):
+		_mechanics.diff_lock = not _mechanics.diff_lock
+	if Input.is_action_just_pressed("toggle_traction_control"):
+		_mechanics.traction_control = not _mechanics.traction_control
+	if Input.is_action_just_pressed("toggle_abs"):
+		_mechanics.abs_enabled = not _mechanics.abs_enabled
+		_mechanics.abs_active = _mechanics.abs_enabled
+	if Input.is_action_just_pressed("toggle_gearbox_mode"):
+		_mechanics.gearbox_mode = "MANUAL" if _mechanics.gearbox_mode == "AUTO" else "AUTO"
+	if Input.is_action_just_pressed("shift_up"):
+		_mechanics.shift_up()
+	if Input.is_action_just_pressed("shift_down"):
+		_mechanics.shift_down()
+	if Input.is_action_just_pressed("repair_vehicle"):
+		repair_vehicle()
+	if Input.is_action_just_pressed("refuel_vehicle"):
+		refuel_vehicle()
+
+
+func reset_vehicle() -> void:
+	_reset_timer = RESET_DELAY
+	_handbrake_engaged = false
+	_mechanics.reset()
+	for wheel_state in _wheel_states:
+		wheel_state.repair()
+	_previous_velocity = Vector3.ZERO
+	_set_rear_wheel_brake(0.0)
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	global_transform = _spawn_transform
+	_camera_yaw = 0.0
+	_camera_pitch = -0.16
+
+func _build_body() -> void:
+	_visual = Node3D.new()
+	_visual.set_script(VEHICLE_VISUAL_SCRIPT)
+	add_child(_visual)
+	_visual.build_visual()
+
+	var collision := CollisionShape3D.new()
+	collision.name = "BodyCollision"
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(2.30, 1.55, 5.65)
+	collision.shape = shape
+	collision.position = Vector3(0, 1.18, 0.15)
+	add_child(collision)
+
+func _build_wheels() -> void:
+	var wheel_positions := [
+		Vector3(-1.34, -0.45, -2.30), Vector3(1.34, -0.45, -2.30),
+		Vector3(-1.34, -0.45, 2.30), Vector3(1.34, -0.45, 2.30),
+	]
+	for index in range(wheel_positions.size()):
+		var wheel := VehicleWheel3D.new()
+		wheel.name = "Wheel%d" % (index + 1)
+		wheel.position = wheel_positions[index]
+		wheel.use_as_traction = true
+		wheel.use_as_steering = index >= 2
+		wheel.wheel_rest_length = 0.36
+		wheel.wheel_radius = 0.66
+		wheel.wheel_friction_slip = 1.0
+		wheel.wheel_roll_influence = 0.12
+		wheel.suspension_travel = 0.36
+		wheel.suspension_stiffness = 46.0
+		wheel.suspension_max_force = 16000.0
+		wheel.damping_compression = 0.55
+		wheel.damping_relaxation = 0.65
+		add_child(wheel)
+		var wheel_state := WHEEL_STATE_SCRIPT.new()
+		_wheel_states.append(wheel_state)
+		_visual.build_wheel_visual(wheel, index)
+		_build_contact_shadow(index, wheel_positions[index])
+
+func _build_contact_shadow(index: int, wheel_position: Vector3) -> void:
+	var shadow := MeshInstance3D.new()
+	shadow.name = "ContactShadow%d" % (index + 1)
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(0.78, 0.78)
+	shadow.mesh = mesh
+	shadow.top_level = true
+	shadow.rotation_degrees.x = -90.0
+	shadow.position = Vector3(wheel_position.x, -1.08, wheel_position.z)
+	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shadow.extra_cull_margin = 0.5
+	var material := StandardMaterial3D.new()
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = Color(0.055, 0.045, 0.03, 0.42)
+	material.albedo_texture = _contact_shadow_texture()
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	shadow.material_override = material
+	add_child(shadow)
+	_contact_shadows.append(shadow)
+
+func _contact_shadow_texture() -> GradientTexture2D:
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color(1.0, 1.0, 1.0, 1.0))
+	gradient.set_offset(0, 0.0)
+	gradient.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
+	gradient.set_offset(1, 1.0)
+	gradient.add_point(0.48, Color(1.0, 1.0, 1.0, 0.72))
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.width = 128
+	texture.height = 128
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(1.0, 0.5)
+	return texture
+
+func _material(color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.82
+	return material
