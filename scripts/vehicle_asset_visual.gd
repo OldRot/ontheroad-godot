@@ -1,3 +1,4 @@
+class_name VehicleAssetVisual
 extends Node3D
 
 const BODY_HIGH_SCENE: PackedScene = preload("res://assets/vehicle/offroad_suv_body_high.glb")
@@ -5,7 +6,6 @@ const BODY_LOD_SCENE: PackedScene = preload("res://assets/vehicle/offroad_suv_bo
 const WHEEL_SCENE: PackedScene = preload("res://assets/vehicle/offroad_suv_wheel.glb")
 const DIRTY_SHADER: Shader = preload("res://shaders/vehicle_dirty.gdshader")
 const TIRE_MUD_SHADER: Shader = preload("res://shaders/vehicle_tire_mud.gdshader")
-const DOORS_SCRIPT := preload("res://scripts/vehicle_doors.gd")
 const LOD_DISTANCE := 38.0
 const BODY_GROUND_OFFSET := -1.10
 const WHEEL_PHYSICS_RADIUS := 0.66
@@ -15,7 +15,7 @@ var _high_body: Node3D
 var _lod_body: Node3D
 var _dirty_materials: Array[ShaderMaterial] = []
 var _wheel_materials: Dictionary = {}
-var _doors: Node3D
+var _doors: VehicleDoors
 
 func build_visual() -> void:
 	name = "VehicleVisual"
@@ -30,9 +30,9 @@ func build_visual() -> void:
 	_lod_body.visible = false
 	add_child(_lod_body)
 	_apply_dirt_material(_lod_body)
-	_doors = DOORS_SCRIPT.new()
+	_doors = VehicleDoors.new()
 	add_child(_doors)
-	_doors.call("build", _high_body)
+	_doors.build(_high_body)
 
 func build_wheel_visual(parent: Node3D, wheel_index := -1) -> void:
 	var wheel_visual := WHEEL_SCENE.instantiate()
@@ -112,7 +112,7 @@ func set_wheel_mud(wheel_index: int, mud: float) -> void:
 	for tire in _wheel_materials[wheel_index] as Array:
 		(tire as ShaderMaterial).set_shader_parameter("mud_amount", clampf(float(mud), 0.0, 1.0))
 
-func get_doors() -> Node3D:
+func get_doors() -> VehicleDoors:
 	return _doors
 
 func set_lod(active: bool) -> void:

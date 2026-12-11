@@ -29,7 +29,6 @@ var abs_enabled := true
 var engine_temperature := 82.0
 var collision_count := 0
 var _steering_angle := 0.0
-var _reset_count := 0
 
 func step(
     delta: float,
@@ -118,6 +117,8 @@ func _get_contact_traction(wheel_snapshots: Array[Dictionary]) -> float:
     for snapshot in wheel_snapshots:
         if not bool(snapshot.get("contact", false)):
             continue
+        if not bool(snapshot.get("traction", true)):
+            continue
         contacted_wheels += 1
         minimum_grip = minf(minimum_grip, float(snapshot.get("grip", 1.0)))
         maximum_slip = maxf(maximum_slip, float(snapshot.get("slip", 0.0)))
@@ -194,21 +195,17 @@ func reset() -> void:
     fuel = MAX_FUEL
     damage = 0.0
     engine_damage = 0.0
-    odometer = 0.0
     trip_distance = 0.0
     traction_control = true
     abs_active = true
     diff_lock = false
     gearbox_mode = "AUTO"
     last_collision_force = 0.0
-    repair_count = 0
     transmission_shift_timer = 0.0
     drivetrain_efficiency = 0.88
     abs_enabled = true
     engine_temperature = 82.0
-    collision_count = 0
     _steering_angle = 0.0
-    _reset_count += 1
 
 
 func get_snapshot(speed_kmh: float, current_surface: String) -> Dictionary:

@@ -85,9 +85,9 @@ func _interact_with_door() -> void:
 	if bool(_nearest_door.get("open", false)):
 		try_enter_vehicle(door_name)
 		return
-	var doors := _vehicle.call("get_doors") as Node
+	var doors := _vehicle.get_doors()
 	if doors != null:
-		doors.call("open_door", door_name)
+		doors.open_door(door_name)
 		_status_message = "%s kapısı açıldı" % str(_nearest_door.get("label", "KAPI"))
 		_status_timer = 2.5
 		_refresh_nearest_door()
@@ -123,10 +123,10 @@ func _exit_vehicle() -> void:
 		_status_message = "Araç durmadan inilemez"
 		_status_timer = 2.5
 		return
-	var exit_position := _vehicle.call("get_exit_position", seat_door) as Vector3
-	var doors := _vehicle.call("get_doors") as Node
+	var exit_position := _vehicle.get_exit_position(seat_door)
+	var doors := _vehicle.get_doors()
 	if doors != null:
-		doors.call("open_door", seat_door)
+		doors.open_door(seat_door)
 	state = State.ON_FOOT
 	visible = true
 	collision_layer = 4
@@ -144,17 +144,17 @@ func _update_nearest_door() -> void:
 	if _vehicle == null:
 		_nearest_door = {}
 		return
-	var doors := _vehicle.call("get_doors") as Node
+	var doors := _vehicle.get_doors()
 	if doors == null:
 		return
-	_nearest_door = doors.call("find_nearest_door", global_position, INTERACT_RANGE)
+	_nearest_door = doors.find_nearest_door(global_position, INTERACT_RANGE)
 
 func _refresh_nearest_door() -> void:
 	if _vehicle == null:
 		return
-	var doors := _vehicle.call("get_doors") as Node
+	var doors := _vehicle.get_doors()
 	if doors != null:
-		_nearest_door = doors.call("find_nearest_door", global_position, INTERACT_RANGE)
+		_nearest_door = doors.find_nearest_door(global_position, INTERACT_RANGE)
 
 func _set_camera_mode(in_vehicle: bool) -> void:
 	if _chase_camera != null:

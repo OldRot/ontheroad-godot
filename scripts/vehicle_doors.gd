@@ -1,3 +1,4 @@
+class_name VehicleDoors
 extends Node3D
 
 const DOOR_DEFINITIONS := [

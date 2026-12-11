@@ -1,7 +1,6 @@
 class_name OffroadSUV
 extends VehicleBody3D
 
-const VEHICLE_VISUAL_SCRIPT := preload("res://scripts/vehicle_asset_visual.gd")
 const WHEEL_STATE_SCRIPT := preload("res://scripts/wheel_state.gd")
 
 const MASS_KG := 2600.0
@@ -17,7 +16,7 @@ var _reset_timer := 0.0
 var _camera_yaw := 0.0
 var _camera_pitch := -0.16
 var _handbrake_engaged := false
-var _visual: Node3D
+var _visual: VehicleAssetVisual
 var _contact_shadows: Array[MeshInstance3D] = []
 var _wheel_states: Array[WheelState] = []
 var _mechanics := VehicleDynamics.new()
@@ -59,7 +58,7 @@ func _exit_tree() -> void:
 func _physics_process(delta: float) -> void:
 	var doors := get_doors()
 	if doors != null:
-		doors.call("set_locked", linear_velocity.length() > 0.35)
+		doors.set_locked(linear_velocity.length() > 0.35)
 	if _occupant == null:
 		engine_force = 0.0
 		brake = BRAKE_FORCE
@@ -84,12 +83,13 @@ func _update_wheel_states(delta: float) -> void:
 			continue
 		var detected_surface := _detect_wheel_surface(wheel)
 		_wheel_states[index].update(delta, wheel, detected_surface, speed)
-		var weather := get_tree().get_first_node_in_group("weather_system")
+		var weather := get_tree().get_first_node_in_group("weather_system") as WeatherSystem
 		if weather != null:
-			var weather_snapshot: Dictionary = weather.call("get_weather_snapshot")
+			var weather_snapshot: Dictionary = weather.get_weather_snapshot()
 			_wheel_states[index].apply_rain(delta, float(weather_snapshot.get("rain", 0.0)), detected_surface)
-		surface_counts[detected_surface] = int(surface_counts.get(detected_surface, 0)) + 1
-	var dominant_surface := "road"
+		if _wheel_states[index].contact:
+			surface_counts[detected_surface] = int(surface_counts.get(detected_surface, 0)) + 1
+	var dominant_surface := _current_surface
 	var dominant_count := 0
 	for surface_name in surface_counts:
 		var count := int(surface_counts[surface_name])
@@ -97,6 +97,9 @@ func _update_wheel_states(delta: float) -> void:
 			dominant_surface = surface_name
 			dominant_count = count
 	_current_surface = dominant_surface
+
+func _wheel_uses_traction(index: int) -> bool:
+	return _mechanics.drive_mode == "4WD" or index < 2
 
 func _detect_wheel_surface(wheel: VehicleWheel3D) -> String:
 	var contact_body := wheel.get_contact_body()
@@ -106,8 +109,10 @@ func _detect_wheel_surface(wheel: VehicleWheel3D) -> String:
 
 func get_wheel_states() -> Array[Dictionary]:
 	var snapshots: Array[Dictionary] = []
-	for wheel_state in _wheel_states:
-		snapshots.append(wheel_state.to_snapshot())
+	for index in range(_wheel_states.size()):
+		var snapshot := _wheel_states[index].to_snapshot()
+		snapshot["traction"] = _wheel_uses_traction(index)
+		snapshots.append(snapshot)
 	return snapshots
 
 func get_mechanics_snapshot() -> Dictionary:
@@ -234,20 +239,20 @@ func get_telemetry() -> Array[Dictionary]:
 	return _telemetry_samples.duplicate()
 
 func _update_wheel_visual_conditions() -> void:
-	var weather := get_tree().get_first_node_in_group("weather_system")
+	var weather := get_tree().get_first_node_in_group("weather_system") as WeatherSystem
 	if weather != null and _visual != null:
-		var weather_snapshot: Dictionary = weather.call("get_weather_snapshot")
-		_visual.call("set_weather", float(weather_snapshot.get("wetness", 0.0)), float(weather_snapshot.get("rain", 0.0)))
+		var weather_snapshot: Dictionary = weather.get_weather_snapshot()
+		_visual.set_weather(float(weather_snapshot.get("wetness", 0.0)), float(weather_snapshot.get("rain", 0.0)))
 	var average_mud := 0.0
 	for state in _wheel_states:
 		average_mud += float(state.mud)
 	if not _wheel_states.is_empty():
 		average_mud /= float(_wheel_states.size())
 	if _visual != null:
-		_visual.call("set_damage_level", float(_mechanics.damage), average_mud)
+		_visual.set_damage_level(float(_mechanics.damage), average_mud)
 		for wheel_index in range(_wheel_states.size()):
-			var wheel_state: Variant = _wheel_states[wheel_index]
-			_visual.call("set_wheel_mud", wheel_index, float(wheel_state.mud))
+			var wheel_state := _wheel_states[wheel_index]
+			_visual.set_wheel_mud(wheel_index, float(wheel_state.mud))
 
 func _update_contact_shadows() -> void:
 	if _contact_shadows.is_empty():
@@ -290,7 +295,7 @@ func _get_wheel_by_index(index: int) -> VehicleWheel3D:
 func _process(_delta: float) -> void:
 	var camera := get_tree().get_first_node_in_group("vehicle_camera") as Camera3D
 	if camera != null and _visual != null:
-		_visual.call("set_lod", camera.global_position.distance_to(global_position) >= 38.0)
+		_visual.set_lod(camera.global_position.distance_to(global_position) >= 38.0)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
@@ -346,22 +351,22 @@ func _has_driver() -> bool:
 func get_occupant_seat() -> String:
 	return _occupant_seat
 
-func get_doors() -> Node:
+func get_doors() -> VehicleDoors:
 	if _visual == null:
 		return null
-	return _visual.call("get_doors") as Node
+	return _visual.get_doors()
 
 func get_exit_position(door_name: String) -> Vector3:
 	var door := get_doors()
 	if door != null:
-		return door.call("get_exit_position", door_name, global_transform) as Vector3
+		return door.get_exit_position(door_name, global_transform)
 	return global_position + global_basis * Vector3(-2.0, 0.15, -1.85)
 
 func toggle_door(door_name: String) -> bool:
 	var doors := get_doors()
 	if doors == null:
 		return false
-	return bool(doors.call("toggle_door", door_name))
+	return doors.toggle_door(door_name)
 
 func get_camera_yaw() -> float:
 	return _camera_yaw
@@ -429,9 +434,9 @@ func _apply_surface_friction() -> void:
 		var wheel := _get_wheel_by_index(index)
 		if wheel == null:
 			continue
-		var state: Variant = _wheel_states[index]
+		var state := _wheel_states[index]
 		var is_rear := index < 2
-		wheel.use_as_traction = _mechanics.drive_mode == "4WD" or is_rear
+		wheel.use_as_traction = _wheel_uses_traction(index)
 		var diff_bonus := 0.10 if _mechanics.diff_lock and is_rear else 0.0
 		wheel.wheel_friction_slip = clampf((float(state.grip) + diff_bonus) * (1.0 - float(state.mud) * 0.18), 0.12, 1.25)
 		wheel.suspension_stiffness = lerpf(46.0, 58.0, clampf(float(state.grip) - 0.45, 0.0, 0.8))
@@ -492,8 +497,7 @@ func reset_vehicle() -> void:
 	_camera_pitch = -0.16
 
 func _build_body() -> void:
-	_visual = Node3D.new()
-	_visual.set_script(VEHICLE_VISUAL_SCRIPT)
+	_visual = VehicleAssetVisual.new()
 	add_child(_visual)
 	_visual.build_visual()
 

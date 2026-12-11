@@ -4,6 +4,7 @@ var _speed_label: Label
 var _gear_label: Label
 var _status_label: Label
 var _weather_label: Label
+var _weather: WeatherSystem
 var _help_label: Label
 var _interaction_label: Label
 var _vehicle: OffroadSUV
@@ -35,9 +36,9 @@ func _process(_delta: float) -> void:
 	var fuel := float(snapshot.get("fuel", 0.0))
 	var damage := float(snapshot.get("damage", 0.0))
 	var surface := str(snapshot.get("surface", "grass"))
-	var weather := get_tree().get_first_node_in_group("weather_system")
-	if weather != null:
-		var weather_snapshot: Dictionary = weather.call("get_weather_snapshot")
+	_weather = get_tree().get_first_node_in_group("weather_system") as WeatherSystem
+	if _weather != null:
+		var weather_snapshot: Dictionary = _weather.get_weather_snapshot()
 		_weather_label.text = "WEATHER: %s • WIND %.1f • RAIN %d%%" % [
 			str(weather_snapshot.get("label", "CLEAR")),
 			float(weather_snapshot.get("wind", 0.0)),
