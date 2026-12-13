@@ -330,7 +330,7 @@ func _process(_delta: float) -> void:
 	if _fp_camera != null:
 		# Yaw flips vs chase orbit (mouse right looks right); pitch keeps the
 		# chase sign with a wider FP range so up/down look natural in cockpit.
-		_fp_camera.rotation = Vector3(clampf(_camera_pitch * 1.4 + 0.08, -0.45, 0.45), PI + _camera_yaw, 0.0)
+		_fp_camera.rotation = Vector3(clampf(_camera_pitch * 1.4 + 0.22, -0.45, 0.45), PI + _camera_yaw, 0.0)
 
 func _build_cockpit() -> void:
 	var glb_wheel := _visual.find_child("SteeringWheel", true, false) as Node3D
@@ -532,11 +532,11 @@ func _build_cockpit() -> void:
 		_headlight_spots.append(spot)
 	_fp_camera = Camera3D.new()
 	_fp_camera.name = "DriverCamera"
-	_fp_camera.position = Vector3(-0.55, 1.06, 0.70)
+	_fp_camera.position = Vector3(-0.55, 1.18, 0.70)
 	_fp_camera.rotation.y = PI
 	_fp_camera.near = 0.05
 	_fp_camera.far = 400.0
-	_fp_camera.fov = 78.0
+	_fp_camera.fov = 82.0
 	_fp_camera.current = false
 	add_child(_fp_camera)
 
