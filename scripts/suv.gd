@@ -345,7 +345,7 @@ func _build_cockpit() -> void:
 	chrome.roughness = 0.3
 	var pivot := Node3D.new()
 	pivot.name = "SteeringPivot"
-	pivot.position = Vector3(-0.55, 0.62, 1.22)
+	pivot.position = Vector3(-0.55, 0.78, 1.10)
 	pivot.rotation.x = -0.5
 	_visual.add_child(pivot)
 	_steering_spinner = Node3D.new()
@@ -399,9 +399,9 @@ func _build_cockpit() -> void:
 	marker_mat.emission_energy_multiplier = 0.6
 	var top_marker := MeshInstance3D.new()
 	var top_marker_mesh := BoxMesh.new()
-	top_marker_mesh.size = Vector3(0.05, 0.03, 0.04)
+	top_marker_mesh.size = Vector3(0.055, 0.02, 0.042)
 	top_marker.mesh = top_marker_mesh
-	top_marker.position = Vector3(0.0, 0.155, 0.005)
+	top_marker.position = Vector3(0.0, 0.152, 0.005)
 	top_marker.material_override = marker_mat
 	_steering_spinner.add_child(top_marker)
 	var hub := MeshInstance3D.new()
@@ -426,9 +426,9 @@ func _build_cockpit() -> void:
 	_build_gauge_cluster(plastic, chrome)
 	var screen_frame := MeshInstance3D.new()
 	var screen_frame_mesh := BoxMesh.new()
-	screen_frame_mesh.size = Vector3(0.44, 0.24, 0.02)
+	screen_frame_mesh.size = Vector3(0.38, 0.20, 0.02)
 	screen_frame.mesh = screen_frame_mesh
-	screen_frame.position = Vector3(0.02, 0.74, 1.26)
+	screen_frame.position = Vector3(0.10, 0.72, 1.28)
 	screen_frame.rotation.x = 0.42
 	screen_frame.material_override = chrome
 	_visual.add_child(screen_frame)
@@ -439,9 +439,9 @@ func _build_cockpit() -> void:
 	screen_mat.emission_energy_multiplier = 0.6
 	var screen := MeshInstance3D.new()
 	var screen_mesh := BoxMesh.new()
-	screen_mesh.size = Vector3(0.40, 0.20, 0.012)
+	screen_mesh.size = Vector3(0.34, 0.16, 0.012)
 	screen.mesh = screen_mesh
-	screen.position = Vector3(0.02, 0.745, 1.245)
+	screen.position = Vector3(0.10, 0.725, 1.265)
 	screen.rotation.x = 0.42
 	screen.material_override = screen_mat
 	_visual.add_child(screen)
@@ -460,8 +460,8 @@ func _build_cockpit() -> void:
 	column_mesh.bottom_radius = 0.045
 	column_mesh.height = 0.34
 	column.mesh = column_mesh
-	column.position = Vector3(-0.55, 0.585, 1.31)
-	column.rotation.x = PI * 0.5 + 0.37
+	column.position = Vector3(-0.55, 0.70, 1.24)
+	column.rotation.x = PI * 0.5 + 0.52
 	column.material_override = plastic
 	_visual.add_child(column)
 	for visor_x in [-0.55, 0.55]:
@@ -512,9 +512,9 @@ func _build_cockpit() -> void:
 		var pedal_mesh := BoxMesh.new()
 		pedal_mesh.size = Vector3(0.09, 0.14, 0.02)
 		pedal.mesh = pedal_mesh
-		pedal.position = Vector3(pedal_x, 0.04, 1.33)
+		pedal.position = Vector3(pedal_x, 0.12, 1.30)
 		pedal.rotation.x = -0.5
-		pedal.material_override = plastic
+		pedal.material_override = chrome
 		_visual.add_child(pedal)
 	var nav_mat := StandardMaterial3D.new()
 	nav_mat.albedo_color = Color(0.3, 0.8, 0.9)
@@ -562,7 +562,7 @@ func _build_cockpit() -> void:
 		spot.visible = false
 		_visual.add_child(spot)
 		_headlight_spots.append(spot)
-	for stalk_spec in [[Vector3(-0.71, 0.60, 1.16), 0.35, Vector3(-0.80, 0.63, 1.16)], [Vector3(-0.39, 0.57, 1.16), -0.25, Vector3(-0.30, 0.55, 1.16)]]:
+	for stalk_spec in [[Vector3(-0.74, 0.72, 1.04), 0.35, Vector3(-0.83, 0.75, 1.04)], [Vector3(-0.36, 0.68, 1.04), -0.25, Vector3(-0.27, 0.66, 1.04)]]:
 		var stalk := MeshInstance3D.new()
 		var stalk_box := BoxMesh.new()
 		stalk_box.size = Vector3(0.16, 0.02, 0.02)
@@ -576,7 +576,7 @@ func _build_cockpit() -> void:
 		tip_mesh.size = Vector3(0.05, 0.04, 0.04)
 		stalk_tip.mesh = tip_mesh
 		stalk_tip.position = stalk_spec[2]
-		stalk_tip.material_override = chrome
+		stalk_tip.material_override = plastic
 		_visual.add_child(stalk_tip)
 	var mirror_stalk := MeshInstance3D.new()
 	var stalk_mesh := BoxMesh.new()
@@ -629,7 +629,7 @@ func _build_gauge_cluster(plastic: Material, chrome: Material) -> void:
 	amber_mat.emission_energy_multiplier = 0.5
 	var cluster := Node3D.new()
 	cluster.name = "GaugeCluster"
-	cluster.position = Vector3(-0.55, 0.80, 1.34)
+	cluster.position = Vector3(-0.55, 0.88, 1.34)
 	cluster.rotation.x = 0.42
 	_visual.add_child(cluster)
 	var panel := MeshInstance3D.new()
