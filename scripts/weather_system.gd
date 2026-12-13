@@ -166,7 +166,7 @@ func _build_environment() -> void:
 	_environment.fog_density = 0.004
 	_environment.fog_light_color = Color(0.62, 0.68, 0.65)
 	_environment.fog_light_energy = 0.75
-	_environment.fog_sun_scatter = 0.12
+	_environment.fog_sun_scatter = 0.35
 	_environment.fog_sky_affect = 0.35
 	world_environment.environment = _environment
 	add_child(world_environment)
@@ -178,8 +178,8 @@ func _build_lights() -> void:
 	_sun.light_energy = 1.15
 	_sun.light_color = Color(1.0, 0.94, 0.82)
 	_sun.shadow_enabled = true
-	_sun.directional_shadow_max_distance = 90.0
-	_sun.directional_shadow_fade_start = 45.0
+	_sun.directional_shadow_max_distance = 140.0
+	_sun.directional_shadow_fade_start = 70.0
 	add_child(_sun)
 
 	_fill = DirectionalLight3D.new()
@@ -295,7 +295,7 @@ func _build_precipitation() -> void:
 func _build_atmospheric_fog() -> void:
 	_atmospheric_fog = CPUParticles3D.new()
 	_atmospheric_fog.name = "AtmosphericFogParticles"
-	_atmospheric_fog.amount = 32
+	_atmospheric_fog.amount = 72
 	_atmospheric_fog.lifetime = 8.0
 	_atmospheric_fog.preprocess = 6.0
 	_atmospheric_fog.randomness = 0.9
@@ -309,7 +309,7 @@ func _build_atmospheric_fog() -> void:
 	_atmospheric_fog.scale_amount_min = 1.8
 	_atmospheric_fog.scale_amount_max = 3.8
 	var fog_mesh := QuadMesh.new()
-	fog_mesh.size = Vector2(13.0, 5.0)
+	fog_mesh.size = Vector2(18.0, 7.0)
 	_atmospheric_fog_material = StandardMaterial3D.new()
 	_atmospheric_fog_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_atmospheric_fog_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

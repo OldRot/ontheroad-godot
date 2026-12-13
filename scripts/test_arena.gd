@@ -27,6 +27,7 @@ func _ready() -> void:
 	_add_trees()
 	_add_grass_tufts()
 	_add_backdrop_hills()
+	_add_forest_edge()
 	_add_markers()
 
 func _add_ground() -> void:
@@ -102,7 +103,25 @@ func _add_tree(position: Vector3, index: int) -> void:
 	tree.rotation.y = float(index) * 0.7
 	var tree_scale := 0.9 + 0.25 * fmod(float(index) * 0.37, 1.0)
 	tree.scale = Vector3.ONE * tree_scale
+	var trunk_body := StaticBody3D.new()
+	trunk_body.collision_layer = 2
+	trunk_body.collision_mask = 1
+	var trunk_shape := CollisionShape3D.new()
+	var trunk_cylinder := CylinderShape3D.new()
+	trunk_cylinder.radius = 0.30
+	trunk_cylinder.height = 3.4
+	trunk_shape.shape = trunk_cylinder
+	trunk_shape.position = Vector3(0.0, 1.7, 0.0)
+	trunk_body.add_child(trunk_shape)
+	tree.add_child(trunk_body)
 	add_child(tree)
+
+func _add_forest_edge() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 555
+	for index in range(10):
+		var pos := Vector3(rng.randf_range(-46.0, -27.0), 0.0, rng.randf_range(-38.0, -16.0))
+		_add_tree(pos, 4 + index)
 
 func _add_grass_tufts() -> void:
 	var tuft_mesh := SphereMesh.new()
@@ -110,25 +129,38 @@ func _add_grass_tufts() -> void:
 	tuft_mesh.height = 1.0
 	tuft_mesh.radial_segments = 8
 	tuft_mesh.rings = 4
-	var tuft_materials := [
-		_material(Color(0.20, 0.32, 0.15)),
-		_material(Color(0.27, 0.39, 0.18)),
-		_material(Color(0.17, 0.28, 0.13)),
-	]
+	var tuft_colors := [Color(0.20, 0.32, 0.15), Color(0.27, 0.39, 0.18), Color(0.17, 0.28, 0.13)]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4242
-	for index in range(90):
+	var transforms: Array[Transform3D] = []
+	var colors: Array[Color] = []
+	var attempts := 0
+	while transforms.size() < 90 and attempts < 300:
+		attempts += 1
 		var x := rng.randf_range(-52.0, 52.0)
 		var z := rng.randf_range(-60.0, 68.0)
 		if absf(x) < 8.5 and z > -50.0 and z < 60.0:
 			continue
-		var tuft := MeshInstance3D.new()
-		tuft.mesh = tuft_mesh
-		tuft.position = Vector3(x, 0.10, z)
-		tuft.scale = Vector3(rng.randf_range(0.55, 1.0), 0.55, rng.randf_range(0.55, 1.0))
-		tuft.rotation.y = rng.randf_range(0.0, TAU)
-		tuft.material_override = tuft_materials[index % tuft_materials.size()]
-		add_child(tuft)
+		var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)) * Basis.from_scale(Vector3(rng.randf_range(0.55, 1.0), 0.55, rng.randf_range(0.55, 1.0)))
+		transforms.append(Transform3D(basis, Vector3(x, 0.10, z)))
+		colors.append(tuft_colors[transforms.size() % tuft_colors.size()].lightened(rng.randf_range(0.0, 0.06)))
+	var tuft_material := StandardMaterial3D.new()
+	tuft_material.albedo_color = Color.WHITE
+	tuft_material.vertex_color_use_as_albedo = true
+	tuft_material.roughness = 1.0
+	tuft_mesh.material = tuft_material
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_colors = true
+	multimesh.mesh = tuft_mesh
+	multimesh.instance_count = transforms.size()
+	for instance_index in range(transforms.size()):
+		multimesh.set_instance_transform(instance_index, transforms[instance_index])
+		multimesh.set_instance_color(instance_index, colors[instance_index])
+	var multimesh_instance := MultiMeshInstance3D.new()
+	multimesh_instance.multimesh = multimesh
+	multimesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(multimesh_instance)
 
 func _add_backdrop_hills() -> void:
 	_add_hill_dome(Vector3(-48.0, 0.0, -55.0), 26.0, 0.22, Color(0.36, 0.42, 0.25))

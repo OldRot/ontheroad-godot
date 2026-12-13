@@ -35,6 +35,8 @@ func _ready() -> void:
 	_add_grass_tufts()
 	_add_rocks_and_bushes()
 	_add_forest_clusters()
+	_add_pine_forests()
+	_add_mist_sheets()
 	_add_far_hills()
 	_add_outer_forests()
 	_add_power_lines()
@@ -263,25 +265,38 @@ func _add_grass_tufts() -> void:
 	tuft_mesh.height = 1.0
 	tuft_mesh.radial_segments = 8
 	tuft_mesh.rings = 4
-	var tuft_materials := [
-		_tree_material(Color(0.16, 0.30, 0.14)),
-		_tree_material(Color(0.22, 0.36, 0.17)),
-		_tree_material(Color(0.13, 0.25, 0.12)),
-	]
+	var tuft_colors := [Color(0.16, 0.30, 0.14), Color(0.22, 0.36, 0.17), Color(0.13, 0.25, 0.12)]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 777
-	for index in range(240):
+	var transforms: Array[Transform3D] = []
+	var colors: Array[Color] = []
+	var attempts := 0
+	while transforms.size() < 240 and attempts < 900:
+		attempts += 1
 		var x := rng.randf_range(-700.0, 700.0)
 		var z := rng.randf_range(-700.0, 700.0)
 		if absf(x) < 11.0 or absf(z) < 11.0:
 			continue
-		var tuft := MeshInstance3D.new()
-		tuft.mesh = tuft_mesh
-		tuft.position = Vector3(x, 0.12, z)
-		tuft.scale = Vector3(rng.randf_range(0.6, 1.2), 0.55, rng.randf_range(0.6, 1.2))
-		tuft.rotation.y = rng.randf_range(0.0, TAU)
-		tuft.material_override = tuft_materials[index % tuft_materials.size()]
-		add_child(tuft)
+		var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)) * Basis.from_scale(Vector3(rng.randf_range(0.6, 1.2), 0.55, rng.randf_range(0.6, 1.2)))
+		transforms.append(Transform3D(basis, Vector3(x, 0.12, z)))
+		colors.append(tuft_colors[transforms.size() % tuft_colors.size()].lightened(rng.randf_range(0.0, 0.06)))
+	var tuft_material := StandardMaterial3D.new()
+	tuft_material.albedo_color = Color.WHITE
+	tuft_material.vertex_color_use_as_albedo = true
+	tuft_material.roughness = 1.0
+	tuft_mesh.material = tuft_material
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_colors = true
+	multimesh.mesh = tuft_mesh
+	multimesh.instance_count = transforms.size()
+	for instance_index in range(transforms.size()):
+		multimesh.set_instance_transform(instance_index, transforms[instance_index])
+		multimesh.set_instance_color(instance_index, colors[instance_index])
+	var multimesh_instance := MultiMeshInstance3D.new()
+	multimesh_instance.multimesh = multimesh
+	multimesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(multimesh_instance)
 
 func _add_forest_clusters() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -391,14 +406,60 @@ func _surface_material(color: Color, surface_type: String) -> ShaderMaterial:
 	_surface_materials.append(material)
 	return material
 
-func _add_tree(position: Vector3, scale_factor: float) -> void:
+func _add_tree(position: Vector3, scale_factor: float, species_override := -1) -> void:
 	var tree_scenes := [TREE_OAK, TREE_PINE, TREE_BIRCH, TREE_MAPLE, TREE_SPRUCE, TREE_CYPRESS, TREE_POPLAR, TREE_WILLOW, TREE_LINDEN, TREE_BEECH, TREE_ELM, TREE_CHESTNUT, TREE_PALM, TREE_CHERRY]
-	var species_index := absi(int(position.x * 0.37 + position.z * 0.73)) % tree_scenes.size()
+	var species_index := species_override if species_override >= 0 else absi(int(position.x * 0.37 + position.z * 0.73)) % tree_scenes.size()
 	var tree: Node3D = tree_scenes[species_index].instantiate()
 	tree.position = position
 	tree.rotation.y = fmod(position.x * 1.7 + position.z * 2.3, TAU)
 	tree.scale = Vector3.ONE * scale_factor
+	var trunk_body := StaticBody3D.new()
+	trunk_body.collision_layer = 2
+	trunk_body.collision_mask = 1
+	var trunk_shape := CollisionShape3D.new()
+	var trunk_cylinder := CylinderShape3D.new()
+	trunk_cylinder.radius = 0.30
+	trunk_cylinder.height = 3.4
+	trunk_shape.shape = trunk_cylinder
+	trunk_shape.position = Vector3(0.0, 1.7, 0.0)
+	trunk_body.add_child(trunk_shape)
+	tree.add_child(trunk_body)
 	add_child(tree)
+
+func _add_pine_forests() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2026
+	var zones := [Vector3(-120.0, 0.0, 180.0), Vector3(220.0, 0.0, -160.0), Vector3(-260.0, 0.0, -60.0), Vector3(300.0, 0.0, 240.0)]
+	for zone in zones:
+		for index in range(42):
+			var offset := Vector3(rng.randf_range(-42.0, 42.0), 0.0, rng.randf_range(-42.0, 42.0))
+			var pos: Vector3 = zone + offset
+			if absf(pos.x) < 13.0 or absf(pos.z) < 13.0:
+				continue
+			_add_tree(pos, rng.randf_range(1.1, 1.7), 4 if index % 3 == 0 else 1)
+
+func _add_mist_sheets() -> void:
+	var mist_material := StandardMaterial3D.new()
+	mist_material.albedo_color = Color(0.85, 0.90, 0.95, 0.10)
+	mist_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mist_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mist_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mist_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mist_mesh := PlaneMesh.new()
+	mist_mesh.size = Vector2(30.0, 30.0)
+	mist_mesh.material = mist_material
+	var spots := [
+		Vector3(-120.0, 1.5, 180.0), Vector3(220.0, 1.2, -160.0), Vector3(-260.0, 1.7, -60.0),
+		Vector3(300.0, 1.3, 240.0), Vector3(104.0, 1.1, 72.0), Vector3(0.0, 1.6, 120.0),
+		Vector3(150.0, 1.4, 40.0), Vector3(-180.0, 1.2, -100.0),
+	]
+	for spot_index in range(spots.size()):
+		var sheet := MeshInstance3D.new()
+		sheet.mesh = mist_mesh
+		sheet.position = spots[spot_index]
+		sheet.rotation.y = float(spot_index) * 0.7
+		sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(sheet)
 
 func _tree_material(color: Color) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
