@@ -345,8 +345,8 @@ func _build_cockpit() -> void:
 	chrome.roughness = 0.3
 	var pivot := Node3D.new()
 	pivot.name = "SteeringPivot"
-	pivot.position = Vector3(-0.55, 0.78, 1.10)
-	pivot.rotation.x = -0.5
+	pivot.position = Vector3(-0.55, 0.78, 1.22)
+	pivot.rotation.x = -0.85
 	_visual.add_child(pivot)
 	_steering_spinner = Node3D.new()
 	_steering_spinner.name = "SteeringSpinner"
@@ -367,12 +367,14 @@ func _build_cockpit() -> void:
 	rim.rotation.x = PI * 0.5
 	rim.material_override = rim_mat
 	_steering_spinner.add_child(rim)
-	for grip_x in [-0.155, 0.155]:
+	for grip_angle_deg in [-25.0, 0.0, 25.0, 155.0, 180.0, 205.0]:
+		var grip_angle := deg_to_rad(grip_angle_deg)
 		var grip := MeshInstance3D.new()
 		var grip_mesh := BoxMesh.new()
-		grip_mesh.size = Vector3(0.045, 0.17, 0.045)
+		grip_mesh.size = Vector3(0.042, 0.075, 0.042)
 		grip.mesh = grip_mesh
-		grip.position = Vector3(grip_x, 0.0, 0.0)
+		grip.position = Vector3(cos(grip_angle), sin(grip_angle), 0.0) * 0.1525
+		grip.rotation.z = grip_angle + PI * 0.5
 		grip.material_override = grip_mat
 		_steering_spinner.add_child(grip)
 	for trim_x in [-0.085, 0.085]:
@@ -408,7 +410,7 @@ func _build_cockpit() -> void:
 	var hub_mesh := CylinderMesh.new()
 	hub_mesh.top_radius = 0.07
 	hub_mesh.bottom_radius = 0.07
-	hub_mesh.height = 0.05
+	hub_mesh.height = 0.035
 	hub.mesh = hub_mesh
 	hub.rotation.x = PI * 0.5
 	hub.material_override = plastic
@@ -420,7 +422,7 @@ func _build_cockpit() -> void:
 	emblem_mesh.height = 0.012
 	emblem.mesh = emblem_mesh
 	emblem.rotation.x = PI * 0.5
-	emblem.position = Vector3(0.0, 0.0, -0.028)
+	emblem.position = Vector3(0.0, 0.0, -0.020)
 	emblem.material_override = chrome
 	_steering_spinner.add_child(emblem)
 	_build_gauge_cluster(plastic, chrome)
@@ -460,8 +462,8 @@ func _build_cockpit() -> void:
 	column_mesh.bottom_radius = 0.045
 	column_mesh.height = 0.34
 	column.mesh = column_mesh
-	column.position = Vector3(-0.55, 0.70, 1.24)
-	column.rotation.x = PI * 0.5 + 0.52
+	column.position = Vector3(-0.55, 0.68, 1.32)
+	column.rotation.x = PI * 0.5 + 0.72
 	column.material_override = plastic
 	_visual.add_child(column)
 	for visor_x in [-0.55, 0.55]:
@@ -562,10 +564,10 @@ func _build_cockpit() -> void:
 		spot.visible = false
 		_visual.add_child(spot)
 		_headlight_spots.append(spot)
-	for stalk_spec in [[Vector3(-0.74, 0.72, 1.04), 0.35, Vector3(-0.83, 0.75, 1.04)], [Vector3(-0.36, 0.68, 1.04), -0.25, Vector3(-0.27, 0.66, 1.04)]]:
+	for stalk_spec in [[Vector3(-0.68, 0.74, 1.06), 0.5, Vector3(-0.81, 0.78, 1.06)], [Vector3(-0.42, 0.70, 1.06), -0.35, Vector3(-0.29, 0.67, 1.06)]]:
 		var stalk := MeshInstance3D.new()
 		var stalk_box := BoxMesh.new()
-		stalk_box.size = Vector3(0.16, 0.02, 0.02)
+		stalk_box.size = Vector3(0.24, 0.02, 0.02)
 		stalk.mesh = stalk_box
 		stalk.position = stalk_spec[0]
 		stalk.rotation.z = stalk_spec[1]
