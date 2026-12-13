@@ -402,7 +402,7 @@ func _apply_atmosphere() -> void:
 	_sky_material.turbidity = lerpf(2.5, 9.0, overcast)
 	_sky_material.rayleigh_coefficient = lerpf(1.7, 0.35, overcast)
 	_sky_material.mie_coefficient = lerpf(0.004, 0.012, overcast)
-	_sky_material.sun_disk_scale = lerpf(1.0, 2.2, overcast)
+	_sky_material.sun_disk_scale = lerpf(1.0, 1.45, overcast)
 	_sky_material.energy_multiplier = lerpf(1.0, 0.52, overcast)
 	_sun.light_energy = lerpf(1.15, 0.18, overcast)
 	_sun.light_color = Color(1.0, 0.94, 0.82).lerp(Color(0.70, 0.78, 0.88), overcast)

@@ -1,6 +1,7 @@
 class_name OpenWorldTerrain
 extends Node3D
 
+const ROCK_SCENE := preload("res://scenes/rock.tscn")
 const TERRAIN_SHADER := preload("res://shaders/terrain_weather.gdshader")
 const TREE_SHADER := preload("res://shaders/tree_weather.gdshader")
 const WORLD_HALF_SIZE := 230.0
@@ -12,9 +13,13 @@ func _ready() -> void:
 	name = "OpenWorldTerrain"
 	_add_world_ground()
 	_add_road_network()
+	_add_road_dashes()
 	_add_biomes()
+	_add_hills()
+	_add_pond()
 	_add_landmark_structures()
 	_add_grass_tufts()
+	_add_rocks_and_bushes()
 	_add_forest_clusters()
 	_add_boundary_markers()
 
@@ -100,6 +105,139 @@ func _add_visual_box(parent: Node3D, box_name: String, size: Vector3, offset: Ve
 		parent.add_child(body)
 	return instance
 
+func _add_road_dashes() -> void:
+	var dash_mesh := BoxMesh.new()
+	dash_mesh.size = Vector3(0.18, 0.02, 2.2)
+	var dash_material := StandardMaterial3D.new()
+	dash_material.albedo_color = Color(0.85, 0.78, 0.45)
+	dash_material.roughness = 0.7
+	for step_index in range(-14, 15):
+		if step_index == 0:
+			continue
+		for axis in [0, 1]:
+			var dash := MeshInstance3D.new()
+			dash.mesh = dash_mesh
+			dash.material_override = dash_material
+			if axis == 0:
+				dash.position = Vector3(0.0, 0.19, float(step_index) * 12.0)
+			else:
+				dash.position = Vector3(float(step_index) * 12.0, 0.19, 0.0)
+				dash.rotation.y = PI * 0.5
+			add_child(dash)
+
+func _add_hills() -> void:
+	_add_hill_dome(Vector3(-170.0, 0.0, -140.0), 42.0, 0.20, Color(0.30, 0.37, 0.22), "grass")
+	_add_hill_dome(Vector3(180.0, 0.0, -60.0), 38.0, 0.22, Color(0.34, 0.35, 0.28), "rock")
+	_add_hill_dome(Vector3(60.0, 0.0, -190.0), 45.0, 0.19, Color(0.30, 0.37, 0.22), "grass")
+	_add_hill_dome(Vector3(-60.0, 0.0, 190.0), 42.0, 0.20, Color(0.32, 0.36, 0.24), "grass")
+	_add_hill_dome(Vector3(190.0, 0.0, 120.0), 36.0, 0.21, Color(0.35, 0.34, 0.27), "rock")
+	_add_hill_dome(Vector3(-190.0, 0.0, 90.0), 36.0, 0.20, Color(0.30, 0.37, 0.22), "grass")
+
+func _add_hill_dome(position: Vector3, radius: float, height_scale: float, color: Color, surface_type: String) -> void:
+	var body := StaticBody3D.new()
+	body.name = "HillDome"
+	body.position = Vector3(position.x, -radius * height_scale * 0.55, position.z)
+	body.scale = Vector3(1.0, height_scale, 0.85)
+	body.collision_layer = 2
+	body.collision_mask = 1
+	body.set_meta("surface_type", surface_type)
+	body.set_meta("base_friction", SurfaceProfile.get_physics_friction(surface_type))
+	body.add_to_group("weather_terrain_body")
+	var physics_material := PhysicsMaterial.new()
+	physics_material.friction = SurfaceProfile.get_physics_friction(surface_type)
+	physics_material.rough = true
+	body.physics_material_override = physics_material
+	var mesh_instance := MeshInstance3D.new()
+	var sphere_mesh := SphereMesh.new()
+	sphere_mesh.radius = radius
+	sphere_mesh.height = radius * 2.0
+	sphere_mesh.radial_segments = 20
+	sphere_mesh.rings = 10
+	mesh_instance.mesh = sphere_mesh
+	mesh_instance.material_override = _surface_material(color, surface_type)
+	mesh_instance.add_to_group("weather_surface_mesh")
+	body.add_child(mesh_instance)
+	var collision := CollisionShape3D.new()
+	var sphere_shape := SphereShape3D.new()
+	sphere_shape.radius = radius
+	collision.shape = sphere_shape
+	body.add_child(collision)
+	add_child(body)
+
+func _add_pond() -> void:
+	var mud_ring := MeshInstance3D.new()
+	var mud_mesh := CylinderMesh.new()
+	mud_mesh.top_radius = 10.5
+	mud_mesh.bottom_radius = 10.5
+	mud_mesh.height = 0.08
+	mud_mesh.radial_segments = 24
+	mud_ring.mesh = mud_mesh
+	mud_ring.position = Vector3(104.0, 0.20, 72.0)
+	mud_ring.material_override = _surface_material(Color(0.30, 0.22, 0.14), "mud")
+	add_child(mud_ring)
+	var water_mat := StandardMaterial3D.new()
+	water_mat.albedo_color = Color(0.15, 0.35, 0.45)
+	water_mat.metallic = 0.85
+	water_mat.roughness = 0.12
+	var pond := MeshInstance3D.new()
+	var pond_mesh := CylinderMesh.new()
+	pond_mesh.top_radius = 9.0
+	pond_mesh.bottom_radius = 9.0
+	pond_mesh.height = 0.12
+	pond_mesh.radial_segments = 24
+	pond.mesh = pond_mesh
+	pond.position = Vector3(104.0, 0.24, 72.0)
+	pond.material_override = water_mat
+	add_child(pond)
+
+func _add_rocks_and_bushes() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 99
+	var landmarks := OpenWorldMap.new().get_landmarks()
+	var placed_rocks := 0
+	var attempts := 0
+	while placed_rocks < 26 and attempts < 300:
+		attempts += 1
+		var pos := Vector3(rng.randf_range(-215.0, 215.0), 0.0, rng.randf_range(-215.0, 215.0))
+		if absf(pos.x) < 12.0 or absf(pos.z) < 12.0:
+			continue
+		var near_landmark := false
+		for landmark in landmarks:
+			if pos.distance_to(landmark.get("position", Vector3.ZERO)) < 24.0:
+				near_landmark = true
+				break
+		if near_landmark:
+			continue
+		var rock := ROCK_SCENE.instantiate()
+		var rock_scale := rng.randf_range(0.7, 1.6)
+		rock.scale = Vector3(rock_scale, rock_scale, rock_scale)
+		rock.position = Vector3(pos.x, 0.35 * rock_scale, pos.z)
+		rock.rotation.y = rng.randf_range(0.0, TAU)
+		add_child(rock)
+		placed_rocks += 1
+	var bush_mesh := SphereMesh.new()
+	bush_mesh.radius = 0.55
+	bush_mesh.height = 1.1
+	bush_mesh.radial_segments = 8
+	bush_mesh.rings = 4
+	var bush_materials := [_tree_material(Color(0.14, 0.28, 0.13)), _tree_material(Color(0.19, 0.33, 0.16))]
+	var placed_bushes := 0
+	attempts = 0
+	while placed_bushes < 70 and attempts < 400:
+		attempts += 1
+		var bush_pos := Vector3(rng.randf_range(-215.0, 215.0), 0.30, rng.randf_range(-215.0, 215.0))
+		if absf(bush_pos.x) < 11.0 or absf(bush_pos.z) < 11.0:
+			continue
+		var bush := MeshInstance3D.new()
+		bush.mesh = bush_mesh
+		bush.position = bush_pos
+		bush.scale = Vector3(rng.randf_range(0.8, 1.5), rng.randf_range(0.5, 0.8), rng.randf_range(0.8, 1.5))
+		bush.rotation.y = rng.randf_range(0.0, TAU)
+		bush.material_override = bush_materials[placed_bushes % bush_materials.size()]
+		bush.add_to_group("weather_tree_mesh")
+		add_child(bush)
+		placed_bushes += 1
+
 func _add_grass_tufts() -> void:
 	var tuft_mesh := SphereMesh.new()
 	tuft_mesh.radius = 0.5
@@ -121,7 +259,7 @@ func _add_grass_tufts() -> void:
 		var tuft := MeshInstance3D.new()
 		tuft.mesh = tuft_mesh
 		tuft.position = Vector3(x, 0.12, z)
-		tuft.scale = Vector3(rng.randf_range(0.8, 1.6), 0.4, rng.randf_range(0.8, 1.6))
+		tuft.scale = Vector3(rng.randf_range(0.6, 1.2), 0.55, rng.randf_range(0.6, 1.2))
 		tuft.rotation.y = rng.randf_range(0.0, TAU)
 		tuft.material_override = tuft_materials[index % tuft_materials.size()]
 		add_child(tuft)
@@ -147,10 +285,11 @@ func _add_boundary_markers() -> void:
 func _add_road(position: Vector3, size: Vector2) -> void:
 	_add_surface_box(position, Vector3(size.x, 0.14, size.y), Color(0.20, 0.21, 0.20), "WorldRoad", "road")
 
-func _add_surface_box(position: Vector3, size: Vector3, color: Color, node_name: String, surface_type: String) -> void:
+func _add_surface_box(position: Vector3, size: Vector3, color: Color, node_name: String, surface_type: String, rotation_degrees: Vector3 = Vector3.ZERO) -> void:
 	var body := StaticBody3D.new()
 	body.name = node_name
 	body.position = position
+	body.rotation_degrees = rotation_degrees
 	body.collision_layer = 2
 	body.collision_mask = 1
 	body.set_meta("surface_type", surface_type)

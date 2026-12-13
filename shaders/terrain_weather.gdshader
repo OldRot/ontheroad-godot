@@ -69,8 +69,8 @@ void fragment() {
 	float detail = fbm(uv * 2.4 + broad * 3.0);
 	float grit = hash21(floor(uv * 8.0));
 	float variation = mix(broad, detail, 0.38);
-	vec3 dry = mix(base_color.rgb, secondary_color.rgb, variation * 0.72);
-	dry *= 0.88 + grit * 0.18;
+	vec3 dry = mix(base_color.rgb, secondary_color.rgb, variation * 0.85);
+	dry *= 0.84 + grit * 0.26;
 	if (surface_type > 0.5 && surface_type < 1.5) {
 		float gravel = smoothstep(0.72, 0.9, noise2(uv * 5.5));
 		dry = mix(dry, vec3(0.34, 0.33, 0.29), gravel * 0.35);

@@ -12,6 +12,7 @@ func _ready() -> void:
 	_add_rocks()
 	_add_trees()
 	_add_grass_tufts()
+	_add_backdrop_hills()
 	_add_markers()
 
 func _add_ground() -> void:
@@ -133,10 +134,45 @@ func _add_grass_tufts() -> void:
 		var tuft := MeshInstance3D.new()
 		tuft.mesh = tuft_mesh
 		tuft.position = Vector3(x, 0.10, z)
-		tuft.scale = Vector3(rng.randf_range(0.7, 1.3), 0.35, rng.randf_range(0.7, 1.3))
+		tuft.scale = Vector3(rng.randf_range(0.55, 1.0), 0.55, rng.randf_range(0.55, 1.0))
 		tuft.rotation.y = rng.randf_range(0.0, TAU)
 		tuft.material_override = tuft_materials[index % tuft_materials.size()]
 		add_child(tuft)
+
+func _add_backdrop_hills() -> void:
+	_add_hill_dome(Vector3(-48.0, 0.0, -55.0), 26.0, 0.22, Color(0.36, 0.42, 0.25))
+	_add_hill_dome(Vector3(0.0, 0.0, -66.0), 30.0, 0.24, Color(0.34, 0.40, 0.26))
+	_add_hill_dome(Vector3(50.0, 0.0, -50.0), 24.0, 0.21, Color(0.38, 0.39, 0.30))
+	_add_hill_dome(Vector3(-58.0, 0.0, 32.0), 24.0, 0.20, Color(0.36, 0.42, 0.25))
+	_add_hill_dome(Vector3(58.0, 0.0, 42.0), 24.0, 0.21, Color(0.37, 0.40, 0.28))
+
+func _add_hill_dome(position: Vector3, radius: float, height_scale: float, color: Color) -> void:
+	var body := StaticBody3D.new()
+	body.name = "BackdropHill"
+	body.position = Vector3(position.x, -radius * height_scale * 0.55, position.z)
+	body.scale = Vector3(1.0, height_scale, 0.85)
+	body.collision_layer = 2
+	body.collision_mask = 1
+	body.set_meta("surface_type", "grass")
+	var physics_material := PhysicsMaterial.new()
+	physics_material.friction = SurfaceProfile.get_physics_friction("grass")
+	physics_material.rough = true
+	body.physics_material_override = physics_material
+	var mesh_instance := MeshInstance3D.new()
+	var sphere_mesh := SphereMesh.new()
+	sphere_mesh.radius = radius
+	sphere_mesh.height = radius * 2.0
+	sphere_mesh.radial_segments = 20
+	sphere_mesh.rings = 10
+	mesh_instance.mesh = sphere_mesh
+	mesh_instance.material_override = _surface_material(color, "grass")
+	body.add_child(mesh_instance)
+	var collision := CollisionShape3D.new()
+	var sphere_shape := SphereShape3D.new()
+	sphere_shape.radius = radius
+	collision.shape = sphere_shape
+	body.add_child(collision)
+	add_child(body)
 
 func _add_markers() -> void:
 	var start := MeshInstance3D.new()
