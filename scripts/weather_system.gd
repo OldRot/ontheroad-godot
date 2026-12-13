@@ -34,12 +34,15 @@ var lightning_trigger_count := 0
 var lightning_sequence: Array[float] = []
 var lightning_sequence_index := 0
 var _atmosphere_profile := "clear"
+var day_night_cycle := DayNightCycle.new()
 
 var _environment: Environment
 var _sky_material: PhysicalSkyMaterial
 var _sun: DirectionalLight3D
 var _fill: DirectionalLight3D
 var _lightning: OmniLight3D
+var _moon: DirectionalLight3D
+var _stars: Node3D
 var _rain: CPUParticles3D
 var _snow: CPUParticles3D
 var _atmospheric_fog: CPUParticles3D
@@ -58,11 +61,13 @@ func _ready() -> void:
 	add_to_group("weather_system")
 	_build_environment()
 	_build_lights()
+	_build_stars()
 	_build_precipitation()
 	_build_atmospheric_fog()
 	_apply_weather("sunny", true)
 
 func _process(delta: float) -> void:
+	day_night_cycle.advance_time(delta)
 	var blend := clampf(delta * _transition_speed, 0.0, 1.0)
 	wetness = lerpf(wetness, target_wetness, blend)
 	rain_strength = lerpf(rain_strength, target_rain_strength, blend)
@@ -130,6 +135,7 @@ func get_environment_snapshot() -> Dictionary:
 	}
 
 func get_weather_snapshot() -> Dictionary:
+	var day_snapshot := day_night_cycle.get_snapshot()
 	return {
 		"weather": target_weather,
 		"label": WEATHER_LABELS.get(target_weather, target_weather.to_upper()),
@@ -139,6 +145,8 @@ func get_weather_snapshot() -> Dictionary:
 		"fog": fog_density,
 		"atmospheric_fog": atmospheric_fog_strength,
 		"wind": wind_strength,
+		"hour": day_snapshot.get("hour", 8.0),
+		"phase": day_snapshot.get("phase", "day"),
 	}
 
 func _build_environment() -> void:
@@ -182,6 +190,14 @@ func _build_lights() -> void:
 	_fill.shadow_enabled = false
 	add_child(_fill)
 
+	_moon = DirectionalLight3D.new()
+	_moon.name = "MoonLight"
+	_moon.rotation_degrees = Vector3(-58.0, 138.0, 0.0)
+	_moon.light_energy = 0.0
+	_moon.light_color = Color(0.46, 0.62, 1.0)
+	_moon.shadow_enabled = false
+	add_child(_moon)
+
 	_lightning = OmniLight3D.new()
 	_lightning.name = "LightningFlash"
 	_lightning.light_color = Color(0.78, 0.86, 1.0)
@@ -189,6 +205,33 @@ func _build_lights() -> void:
 	_lightning.omni_range = 80.0
 	_lightning.shadow_enabled = false
 	add_child(_lightning)
+
+func _build_stars() -> void:
+	_stars = Node3D.new()
+	_stars.name = "NightStars"
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20260712
+	for index in range(180):
+		var star := MeshInstance3D.new()
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.18
+		mesh.height = 0.36
+		mesh.radial_segments = 4
+		mesh.rings = 2
+		star.mesh = mesh
+		var angle := rng.randf_range(0.0, TAU)
+		var radius := rng.randf_range(130.0, 210.0)
+		star.position = Vector3(cos(angle) * radius, rng.randf_range(80.0, 145.0), sin(angle) * radius)
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(0.82, 0.90, 1.0, 0.88)
+		material.emission_enabled = true
+		material.emission = Color(0.65, 0.78, 1.0)
+		material.emission_energy_multiplier = 1.8
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		star.material_override = material
+		_stars.add_child(star)
+	_stars.visible = false
+	add_child(_stars)
 
 func _build_precipitation() -> void:
 	_rain = CPUParticles3D.new()
@@ -377,6 +420,22 @@ func _apply_atmosphere() -> void:
 		_environment.fog_light_energy = 1.0
 		_environment.fog_sun_scatter = 0.0
 		_environment.fog_sky_affect = 0.92
+	var hour := float(day_night_cycle.get_snapshot().get("hour", 8.0))
+	var daylight := clampf(sin((hour - 6.0) / 12.0 * PI), 0.0, 1.0)
+	var twilight := clampf(1.0 - absf(hour - 6.5) / 1.8, 0.0, 1.0)
+	twilight = maxf(twilight, clampf(1.0 - absf(hour - 18.0) / 1.8, 0.0, 1.0))
+	var night := 1.0 - daylight
+	var night_sky := Color(0.025, 0.055, 0.13)
+	_sky_material.rayleigh_color = _sky_material.rayleigh_color.lerp(night_sky, night * 0.88)
+	_sky_material.mie_color = _sky_material.mie_color.lerp(Color(0.10, 0.16, 0.30), night * 0.78)
+	_sky_material.ground_color = _sky_material.ground_color.lerp(Color(0.015, 0.025, 0.055), night * 0.82)
+	_sky_material.energy_multiplier = lerpf(_sky_material.energy_multiplier, 0.20, night * 0.88)
+	_sun.light_energy *= lerpf(0.08, 1.0, daylight)
+	_sun.light_color = _sun.light_color.lerp(Color(1.0, 0.52, 0.26), twilight * 0.78)
+	_moon.light_energy = night * 0.32 * (1.0 - overcast * 0.75)
+	_environment.ambient_light_energy = lerpf(0.55, 0.36, overcast) * lerpf(0.16, 1.0, daylight)
+	if _stars != null:
+		_stars.visible = night > 0.38
 	var fog_amount := clampf(atmospheric_fog_strength, 0.0, 1.0)
 	_atmospheric_fog.emitting = fog_amount > 0.015
 	_atmospheric_fog_material.albedo_color.a = lerpf(0.0, 0.32, fog_amount)

@@ -18,6 +18,9 @@ func _run_tests() -> void:
 	root.add_child(scene)
 	await process_frame
 	await create_timer(1.0).timeout
+	_assert_true(str(ProjectSettings.get_setting("application/run/main_scene", "")) == "res://scenes/vehicle_lab.tscn", "vehicle laboratory is the default main scene")
+	_assert_true(scene.get_node_or_null("TestArena") == null, "open-world scene excludes the controlled vehicle test arena")
+	_assert_true(scene.get_node_or_null("OpenWorldTerrain") != null, "open-world scene keeps its dedicated terrain")
 
 	var vehicle: VehicleBody3D = scene.get_node_or_null("SUV")
 	_assert_true(vehicle != null, "SUV exists")
@@ -62,6 +65,13 @@ func _run_tests() -> void:
 		_assert_true(lod_body != null and lod_body.visible and not high_body.visible, "LOD body replaces high-detail body")
 		visual.call("set_lod", false)
 		_assert_true(high_body != null and high_body.visible and not lod_body.visible, "high-detail body restores near camera")
+	var hud := scene.get_node_or_null("HUD")
+	var exploration_target_labels := hud.find_children("ExplorationTargetLabel", "Label", true, false) if hud != null else []
+	_assert_true(exploration_target_labels.size() == 1, "HUD exposes a stable exploration target label")
+	if exploration_target_labels.size() == 1:
+		var exploration_target_text := str((exploration_target_labels[0] as Label).text)
+		_assert_true(exploration_target_text.contains("HEDEF:"), "HUD displays the active exploration target")
+		_assert_true(not exploration_target_text.contains("HEDEF: —"), "HUD active exploration target is populated")
 	var camera: Camera3D = scene.get_node_or_null("ChaseCamera")
 	_assert_true(camera != null and camera.current, "chase camera is current")
 	if camera != null:
@@ -162,6 +172,21 @@ func _run_tests() -> void:
 	_assert_true(int(snapshot.get("gear", 0)) == 0, "vehicle starts in neutral")
 	_assert_true(str(snapshot.get("drive_mode", "")) == "4WD", "vehicle starts in four-wheel drive")
 	_assert_true(vehicle.call("get_surface_type") in ["road", "grass", "mud", "rock"], "current ground has a recognized surface type")
+	var open_world_controller := scene.get_tree().get_first_node_in_group("open_world_controller")
+	_assert_true(open_world_controller != null, "open world controller is registered")
+	if open_world_controller != null:
+		var mechanics := vehicle.get("_mechanics") as VehicleDynamics
+		mechanics.fuel = 50.0
+		mechanics.damage = 0.5
+		mechanics.engine_damage = 0.5
+		open_world_controller.call("_apply_discovery_event", {
+			"type": "discovery",
+			"reward": {"fuel": 10.0, "damage": 0.2},
+		})
+		var rewarded_snapshot: Dictionary = vehicle.call("get_mechanics_snapshot")
+		_assert_true(is_equal_approx(float(rewarded_snapshot.get("fuel", 0.0)), 60.0), "discovery controller reward restores vehicle fuel")
+		_assert_true(is_equal_approx(float(rewarded_snapshot.get("damage", 1.0)), 0.3), "discovery controller reward reduces vehicle damage")
+		_assert_true(is_equal_approx(float(rewarded_snapshot.get("engine_damage", 1.0)), 0.3), "discovery controller reward reduces engine damage")
 
 	await _press_keys_for(["X"], 0.1)
 	var mode_snapshot: Dictionary = vehicle.call("get_mechanics_snapshot")
@@ -442,6 +467,25 @@ func _run_tests() -> void:
 
 	scene.queue_free()
 	await process_frame
+
+	var lab_packed_scene: PackedScene = load("res://scenes/vehicle_lab.tscn")
+	_assert_true(lab_packed_scene != null, "vehicle laboratory scene loads")
+	if lab_packed_scene != null:
+		var lab_scene := lab_packed_scene.instantiate()
+		root.add_child(lab_scene)
+		await process_frame
+		await create_timer(0.5).timeout
+		_assert_true(lab_scene.get_node_or_null("TestArena") != null, "vehicle laboratory includes the controlled test arena")
+		_assert_true(lab_scene.get_node_or_null("OpenWorldTerrain") == null, "vehicle laboratory excludes the open-world terrain")
+		_assert_true(lab_scene.get_node_or_null("WeatherSystem") == null, "vehicle laboratory excludes weather simulation")
+		_assert_true(lab_scene.get_node_or_null("VehicleLabHUD") != null, "vehicle laboratory includes its dedicated telemetry HUD")
+		var lab_vehicle := lab_scene.get_node_or_null("SUV") as VehicleBody3D
+		_assert_true(lab_vehicle != null, "vehicle laboratory exposes the SUV")
+		var lab_snapshot: Dictionary = lab_scene.call("get_lab_snapshot")
+		_assert_true(lab_snapshot.has("run_time"), "vehicle laboratory exposes run timing")
+		_assert_true(lab_snapshot.has("wheel_states"), "vehicle laboratory exposes per-wheel telemetry")
+		lab_scene.queue_free()
+		await process_frame
 
 func _mouse_motion_event(relative_x: float, relative_y: float) -> InputEventMouseMotion:
 	var event := InputEventMouseMotion.new()

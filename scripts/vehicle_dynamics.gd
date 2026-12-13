@@ -8,6 +8,20 @@ const BRAKE_FORCE := 48.0
 const HANDBRAKE_FORCE := 120.0
 const GEAR_RATIOS := [3.40, 2.05, 1.38, 1.00, 0.78, 0.62]
 const MAX_FUEL := 100.0
+const IDLE_RPM := 850.0
+const MAX_RPM := 4200.0
+const SHIFT_UP_RPM := 3150.0
+const SHIFT_DOWN_RPM := 1350.0
+const SHIFT_DURATION := 0.24
+const LONGITUDINAL_ACCELERATION_LIMIT := 8.0
+const LONGITUDINAL_ACCELERATION_FILTER := 6.0
+const LOAD_TRANSFER_MAX := 0.18
+const MIN_AXLE_GRIP_BIAS := 0.82
+const MAX_AXLE_GRIP_BIAS := 1.18
+const CORNERING_GRIP_DEMAND_MAX := 0.34
+const CORNERING_SPEED_REFERENCE_KMH := 80.0
+const TRACTION_CONTROL_SLIP_THRESHOLD := 0.35
+const TRACTION_CONTROL_MIN_FACTOR := 0.48
 
 var gear := 0
 var drive_mode := "4WD"
@@ -18,7 +32,6 @@ var engine_damage := 0.0
 var odometer := 0.0
 var trip_distance := 0.0
 var traction_control := true
-var abs_active := true
 var diff_lock := false
 var gearbox_mode := "AUTO"
 var last_collision_force := 0.0
@@ -28,7 +41,18 @@ var drivetrain_efficiency := 0.88
 var abs_enabled := true
 var engine_temperature := 82.0
 var collision_count := 0
+var longitudinal_acceleration := 0.0
+var traction_factor := 0.0
+var front_grip_bias := 1.0
+var rear_grip_bias := 1.0
+var load_transfer := 0.0
+var cornering_grip_demand := 0.0
+var max_wheel_slip := 0.0
+var shift_count := 0
+var reset_count := 0
 var _steering_angle := 0.0
+var _last_forward_speed := 0.0
+var _has_speed_sample := false
 
 func step(
     delta: float,
@@ -44,11 +68,12 @@ func step(
     if fuel > 0.0 and throttle > 0.0:
         fuel = maxf(0.0, fuel - (0.12 + throttle * 0.38 + absf(forward_speed_mps) * 0.008) * delta)
 
-    var target_rpm := 850.0 + absf(forward_speed_mps) * 115.0 + throttle * 1250.0
-    engine_rpm = lerpf(engine_rpm, target_rpm, clampf(delta * 4.0, 0.0, 1.0)) * (1.0 - engine_damage * 0.45)
+    _update_longitudinal_acceleration(delta, forward_speed_mps)
+    _update_load_transfer()
+    _update_gear(delta, forward_speed_mps, throttle)
+    _update_engine_rpm(delta, forward_speed_mps, maxf(throttle, reverse_input))
     var cooling := (92.0 - engine_temperature) * 0.08
     engine_temperature = clampf(engine_temperature + (engine_rpm * 0.012 + throttle * 18.0 - cooling) * delta, 70.0, 135.0)
-    _update_gear(delta, forward_speed_mps, throttle)
     if absf(forward_speed_mps) < 0.5 and throttle < 0.05 and gearbox_mode == "AUTO":
         gear = 0
 
@@ -85,10 +110,17 @@ func _build_drive_command(
     var gear_ratio := 1.0
     if gear > 0 and gear < GEAR_RATIOS.size():
         gear_ratio = clampf(float(GEAR_RATIOS[gear - 1]) / 3.40, 0.45, 1.0)
-    var torque_curve := 0.72 + 0.28 * sin(clampf(engine_rpm / 4200.0, 0.0, 1.0) * PI)
+    var torque_curve := 0.72 + 0.28 * sin(clampf(engine_rpm / MAX_RPM, 0.0, 1.0) * PI)
     var damage_factor := 1.0 - engine_damage * 0.65
     var fuel_factor := 1.0 if fuel > 0.0 else 0.0
-    var traction_factor := _get_contact_traction(wheel_snapshots) * drivetrain_efficiency
+    cornering_grip_demand = clampf(
+        absf(steering_input) * (speed_kmh / CORNERING_SPEED_REFERENCE_KMH) * CORNERING_GRIP_DEMAND_MAX,
+        0.0,
+        CORNERING_GRIP_DEMAND_MAX
+    )
+    var traction_snapshot := _get_contact_traction(wheel_snapshots)
+    traction_factor = float(traction_snapshot.get("traction_factor", 0.0)) * drivetrain_efficiency
+    max_wheel_slip = float(traction_snapshot.get("max_slip", 0.0))
     var engine_force := 0.0
     var brake_force := BRAKE_FORCE * 0.18
 
@@ -108,65 +140,112 @@ func _build_drive_command(
         "brake_force": brake_force,
         "steering": _steering_angle,
         "traction_factor": traction_factor,
+        "front_grip_bias": front_grip_bias,
+        "rear_grip_bias": rear_grip_bias,
+        "load_transfer": load_transfer,
+        "longitudinal_acceleration": longitudinal_acceleration,
+        "cornering_grip_demand": cornering_grip_demand,
+        "max_wheel_slip": max_wheel_slip,
     }
 
-func _get_contact_traction(wheel_snapshots: Array[Dictionary]) -> float:
+func _get_contact_traction(wheel_snapshots: Array[Dictionary]) -> Dictionary:
     var contacted_wheels := 0
-    var minimum_grip := 1.0
+    var total_effective_grip := 0.0
     var maximum_slip := 0.0
-    for snapshot in wheel_snapshots:
+    for index in range(wheel_snapshots.size()):
+        var snapshot := wheel_snapshots[index]
         if not bool(snapshot.get("contact", false)):
             continue
+        maximum_slip = maxf(maximum_slip, float(snapshot.get("slip", 0.0)))
         if not bool(snapshot.get("traction", true)):
             continue
         contacted_wheels += 1
-        minimum_grip = minf(minimum_grip, float(snapshot.get("grip", 1.0)))
-        maximum_slip = maxf(maximum_slip, float(snapshot.get("slip", 0.0)))
+        var axle_bias := rear_grip_bias if index < 2 else front_grip_bias
+        total_effective_grip += float(snapshot.get("grip", 1.0)) * axle_bias
     if contacted_wheels == 0:
-        return 0.0
-    var traction := minimum_grip
-    if traction_control and maximum_slip > 0.45:
-        traction *= 0.55
-    return traction
+        return {"traction_factor": 0.0, "max_slip": maximum_slip}
+    var average_grip := total_effective_grip / float(contacted_wheels)
+    var traction_control_factor := 1.0
+    if traction_control:
+        var slip_excess := clampf(
+            (maximum_slip - TRACTION_CONTROL_SLIP_THRESHOLD) / (1.0 - TRACTION_CONTROL_SLIP_THRESHOLD),
+            0.0,
+            1.0
+        )
+        traction_control_factor = lerpf(1.0, TRACTION_CONTROL_MIN_FACTOR, slip_excess)
+    var cornering_factor := 1.0 - cornering_grip_demand
+    var available_traction := clampf(average_grip * cornering_factor * traction_control_factor, 0.0, 1.25)
+    return {"traction_factor": available_traction, "max_slip": maximum_slip}
 
+
+func _update_longitudinal_acceleration(delta: float, forward_speed: float) -> void:
+    if not _has_speed_sample:
+        _last_forward_speed = forward_speed
+        _has_speed_sample = true
+        longitudinal_acceleration = 0.0
+        return
+    var raw_acceleration := (forward_speed - _last_forward_speed) / maxf(delta, 0.001)
+    _last_forward_speed = forward_speed
+    var limited_acceleration := clampf(
+        raw_acceleration,
+        -LONGITUDINAL_ACCELERATION_LIMIT,
+        LONGITUDINAL_ACCELERATION_LIMIT
+    )
+    longitudinal_acceleration = lerpf(
+        longitudinal_acceleration,
+        limited_acceleration,
+        clampf(delta * LONGITUDINAL_ACCELERATION_FILTER, 0.0, 1.0)
+    )
+
+func _update_load_transfer() -> void:
+    var normalized_acceleration := clampf(longitudinal_acceleration / 6.0, -1.0, 1.0)
+    load_transfer = normalized_acceleration * LOAD_TRANSFER_MAX
+    front_grip_bias = clampf(1.0 - load_transfer, MIN_AXLE_GRIP_BIAS, MAX_AXLE_GRIP_BIAS)
+    rear_grip_bias = clampf(1.0 + load_transfer, MIN_AXLE_GRIP_BIAS, MAX_AXLE_GRIP_BIAS)
+
+func _update_engine_rpm(delta: float, forward_speed: float, engine_load: float) -> void:
+    var gear_speed_factor := 1.0
+    if gear > 0 and gear <= GEAR_RATIOS.size():
+        var gear_progress := float(gear - 1) / float(maxi(1, GEAR_RATIOS.size() - 1))
+        gear_speed_factor = lerpf(1.0, 0.48, gear_progress)
+    elif gear < 0:
+        gear_speed_factor = 0.72
+    var target_rpm := IDLE_RPM + absf(forward_speed) * 115.0 * gear_speed_factor + engine_load * 900.0
+    if gear == 0 and engine_load < 0.05:
+        target_rpm = IDLE_RPM
+    target_rpm = clampf(target_rpm, IDLE_RPM, MAX_RPM) * (1.0 - engine_damage * 0.45)
+    engine_rpm = lerpf(engine_rpm, target_rpm, clampf(delta * 4.0, 0.0, 1.0))
 
 func _update_gear(delta: float, forward_speed: float, throttle: float) -> void:
     transmission_shift_timer = maxf(0.0, transmission_shift_timer - delta)
     if forward_speed < -0.4:
         gear = -1
         return
+    if gearbox_mode != "AUTO":
+        return
     if absf(forward_speed) < 0.5:
         if throttle > 0.05 and gear == 0:
-            gear = 1
-            transmission_shift_timer = 0.18
+            _set_gear(1)
         return
-    var speed_kmh := absf(forward_speed) * 3.6
-    var desired := 1
-    if speed_kmh > 12.0:
-        desired = 2
-    if speed_kmh > 27.0:
-        desired = 3
-    if speed_kmh > 48.0:
-        desired = 4
-    if speed_kmh > 72.0:
-        desired = 5
-    if transmission_shift_timer <= 0.0:
-        if gear < desired and throttle > 0.05:
-            gear = desired
-            transmission_shift_timer = 0.18
-        elif gear > desired and speed_kmh < 8.0:
-            gear = desired
-            transmission_shift_timer = 0.18
+    if transmission_shift_timer > 0.0:
+        return
+    if engine_rpm >= SHIFT_UP_RPM and gear < GEAR_RATIOS.size():
+        _set_gear(gear + 1)
+    elif engine_rpm <= SHIFT_DOWN_RPM and gear > 1:
+        _set_gear(gear - 1)
+
+func _set_gear(new_gear: int) -> void:
+    gear = clampi(new_gear, -1, GEAR_RATIOS.size())
+    transmission_shift_timer = SHIFT_DURATION
+    shift_count += 1
 
 func shift_up() -> void:
     if gearbox_mode == "MANUAL" and gear < GEAR_RATIOS.size():
-        gear += 1
-        transmission_shift_timer = 0.18
+        _set_gear(gear + 1)
 
 func shift_down() -> void:
     if gearbox_mode == "MANUAL" and gear > 1:
-        gear -= 1
-        transmission_shift_timer = 0.18
+        _set_gear(gear - 1)
 
 func apply_collision(impact_speed: float) -> void:
     last_collision_force = impact_speed
@@ -188,16 +267,21 @@ func repair_vehicle(wheel_states: Array) -> void:
 func refuel_vehicle() -> void:
     fuel = MAX_FUEL
 
+func apply_discovery_reward(reward: Dictionary) -> void:
+    fuel = clampf(fuel + float(reward.get("fuel", 0.0)), 0.0, MAX_FUEL)
+    var damage_repair := clampf(float(reward.get("damage", 0.0)), 0.0, 1.0)
+    damage = clampf(damage - damage_repair, 0.0, 1.0)
+    engine_damage = clampf(engine_damage - damage_repair, 0.0, 1.0)
+
 func reset() -> void:
     gear = 0
     drive_mode = "4WD"
-    engine_rpm = 850.0
+    engine_rpm = IDLE_RPM
     fuel = MAX_FUEL
     damage = 0.0
     engine_damage = 0.0
     trip_distance = 0.0
     traction_control = true
-    abs_active = true
     diff_lock = false
     gearbox_mode = "AUTO"
     last_collision_force = 0.0
@@ -205,7 +289,18 @@ func reset() -> void:
     drivetrain_efficiency = 0.88
     abs_enabled = true
     engine_temperature = 82.0
+    longitudinal_acceleration = 0.0
+    traction_factor = 0.0
+    front_grip_bias = 1.0
+    rear_grip_bias = 1.0
+    load_transfer = 0.0
+    cornering_grip_demand = 0.0
+    max_wheel_slip = 0.0
+    shift_count = 0
+    reset_count += 1
     _steering_angle = 0.0
+    _last_forward_speed = 0.0
+    _has_speed_sample = false
 
 
 func get_snapshot(speed_kmh: float, current_surface: String) -> Dictionary:
@@ -221,7 +316,7 @@ func get_snapshot(speed_kmh: float, current_surface: String) -> Dictionary:
         "trip_distance": trip_distance,
         "surface": current_surface,
         "traction_control": traction_control,
-        "abs_active": abs_active,
+        "abs_active": abs_enabled,
         "diff_lock": diff_lock,
         "gearbox_mode": gearbox_mode,
         "last_collision_force": last_collision_force,
@@ -231,4 +326,13 @@ func get_snapshot(speed_kmh: float, current_surface: String) -> Dictionary:
         "abs_enabled": abs_enabled,
         "engine_temperature": engine_temperature,
         "collision_count": collision_count,
+        "traction_factor": traction_factor,
+        "front_grip_bias": front_grip_bias,
+        "rear_grip_bias": rear_grip_bias,
+        "load_transfer": load_transfer,
+        "longitudinal_acceleration": longitudinal_acceleration,
+        "cornering_grip_demand": cornering_grip_demand,
+        "max_wheel_slip": max_wheel_slip,
+        "shift_count": shift_count,
+        "reset_count": reset_count,
     }

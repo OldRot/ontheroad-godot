@@ -4,8 +4,8 @@ extends VehicleBody3D
 const WHEEL_STATE_SCRIPT := preload("res://scripts/wheel_state.gd")
 
 const MASS_KG := 2600.0
-const BRAKE_FORCE := 48.0
-const HANDBRAKE_FORCE := 120.0
+const BRAKE_FORCE := VehicleDynamics.BRAKE_FORCE
+const HANDBRAKE_FORCE := VehicleDynamics.HANDBRAKE_FORCE
 const RESET_DELAY := 0.65
 const WHEEL_PHYSICS_RADIUS := 0.66
 const WHEEL_VISUAL_RADIUS := 0.69
@@ -126,6 +126,9 @@ func repair_vehicle() -> void:
 
 func refuel_vehicle() -> void:
 	_mechanics.refuel_vehicle()
+
+func apply_discovery_reward(reward: Dictionary) -> void:
+	_mechanics.apply_discovery_reward(reward)
 
 func shift_gear_up() -> void:
 	_mechanics.shift_up()
@@ -399,7 +402,7 @@ func _apply_driving() -> void:
 	brake = float(command.get("brake_force", BRAKE_FORCE * 0.18))
 	steering = float(command.get("steering", 0.0))
 
-	_apply_surface_friction()
+	_apply_surface_friction(command)
 	_clear_wheel_brakes()
 	if _handbrake_engaged:
 		engine_force = 0.0
@@ -429,7 +432,7 @@ func _clear_wheel_brakes() -> void:
 		if child is VehicleWheel3D:
 			child.brake = 0.0
 
-func _apply_surface_friction() -> void:
+func _apply_surface_friction(command: Dictionary) -> void:
 	for index in range(_wheel_states.size()):
 		var wheel := _get_wheel_by_index(index)
 		if wheel == null:
@@ -438,8 +441,10 @@ func _apply_surface_friction() -> void:
 		var is_rear := index < 2
 		wheel.use_as_traction = _wheel_uses_traction(index)
 		var diff_bonus := 0.10 if _mechanics.diff_lock and is_rear else 0.0
-		wheel.wheel_friction_slip = clampf((float(state.grip) + diff_bonus) * (1.0 - float(state.mud) * 0.18), 0.12, 1.25)
-		wheel.suspension_stiffness = lerpf(46.0, 58.0, clampf(float(state.grip) - 0.45, 0.0, 0.8))
+		var axle_bias := float(command.get("rear_grip_bias", 1.0)) if is_rear else float(command.get("front_grip_bias", 1.0))
+		var effective_grip := float(state.grip) * axle_bias
+		wheel.wheel_friction_slip = clampf((effective_grip + diff_bonus) * (1.0 - float(state.mud) * 0.18), 0.12, 1.25)
+		wheel.suspension_stiffness = lerpf(46.0, 58.0, clampf(effective_grip - 0.45, 0.0, 0.8))
 		wheel.damping_compression = lerpf(0.55, 0.72, clampf(float(state.mud), 0.0, 1.0))
 
 func _apply_brake_distribution(reverse_input: float, speed_kmh: float) -> void:
@@ -453,7 +458,7 @@ func _apply_brake_distribution(reverse_input: float, speed_kmh: float) -> void:
 	var wheel_index := 0
 	for child in get_children():
 		if child is VehicleWheel3D:
-			var locked: bool = bool(_mechanics.abs_active)
+			var locked: bool = bool(_mechanics.abs_enabled)
 			var child_force := front_force if wheel_index >= 2 else rear_force
 			if locked:
 				child_force *= 0.62
@@ -469,7 +474,6 @@ func _handle_vehicle_modes() -> void:
 		_mechanics.traction_control = not _mechanics.traction_control
 	if Input.is_action_just_pressed("toggle_abs"):
 		_mechanics.abs_enabled = not _mechanics.abs_enabled
-		_mechanics.abs_active = _mechanics.abs_enabled
 	if Input.is_action_just_pressed("toggle_gearbox_mode"):
 		_mechanics.gearbox_mode = "MANUAL" if _mechanics.gearbox_mode == "AUTO" else "AUTO"
 	if Input.is_action_just_pressed("shift_up"):

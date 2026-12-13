@@ -29,7 +29,7 @@ A heavy late-1970s/1980s 4x4 utility truck inspired by the supplied reference. T
 - Engine: Godot 4.7, GL Compatibility renderer, eventual Android export.
 - Units: metres. Vehicle target dimensions: 2.75 m wide, 6.8 m long, 3.25 m tall.
 - Body and wheels are separate glTF assets with stable named pivots.
-- Wheel radius: 0.66 m. Front axle: local +Z 2.02 m. Rear axle: local -Z 2.02 m.
+- Wheel radius: 0.66 m. Front axle: local +Z 2.30 m. Rear axle: local -Z 2.30 m.
 - Collision remains a simple VehicleBody3D box, independent from render meshes.
 - High-detail body and simplified LOD body are exported separately.
 - Texture budget: 2K maximum; procedural materials for first production pass.

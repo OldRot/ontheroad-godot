@@ -9,6 +9,13 @@ func _initialize() -> void:
     _test_no_contact_wheel_produces_no_traction()
     _test_non_traction_wheel_does_not_limit_traction()
     _test_reset_preserves_lifetime_telemetry()
+    _test_discovery_reward_restores_fuel_and_reduces_damage()
+    _test_cornering_consumes_available_traction()
+    _test_acceleration_loads_rear_and_braking_loads_front()
+    _test_automatic_gearbox_uses_rpm_for_sequential_shift()
+    _test_automatic_gearbox_downshifts_at_low_rpm()
+    _test_drive_command_exposes_tuning_telemetry()
+    _test_engine_damage_does_not_compound_rpm_decay()
     print("Vehicle dynamics results: %d passed, %d failed" % [passed, failed])
     quit(1 if failed > 0 else 0)
 
@@ -70,6 +77,112 @@ func _test_reset_preserves_lifetime_telemetry() -> void:
     _assert_true(is_equal_approx(dynamics.odometer, 1234.5), "reset preserves lifetime odometer")
     _assert_true(dynamics.repair_count == 3, "reset preserves lifetime repair count")
     _assert_true(dynamics.collision_count == 7, "reset preserves lifetime collision count")
+
+func _test_discovery_reward_restores_fuel_and_reduces_damage() -> void:
+    var dynamics := VehicleDynamics.new()
+    dynamics.fuel = 40.0
+    dynamics.damage = 0.50
+    dynamics.engine_damage = 0.20
+    dynamics.apply_discovery_reward({"fuel": 15.0, "damage": 0.25})
+    var snapshot := dynamics.get_snapshot(0.0, "grass")
+    _assert_true(is_equal_approx(float(snapshot.get("fuel", 0.0)), 55.0), "discovery reward restores the configured fuel amount")
+    _assert_true(is_equal_approx(float(snapshot.get("damage", 1.0)), 0.25), "discovery reward reduces vehicle damage")
+    _assert_true(is_equal_approx(float(snapshot.get("engine_damage", 1.0)), 0.0), "discovery reward also repairs engine damage")
+
+func _test_cornering_consumes_available_traction() -> void:
+    var wheels: Array[Dictionary] = [
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+    ]
+    var straight_dynamics := VehicleDynamics.new()
+    straight_dynamics.gear = 1
+    var straight := straight_dynamics.step(0.016, 15.0, 15.0, 0.5, 0.0, 0.0, wheels)
+    var cornering_dynamics := VehicleDynamics.new()
+    cornering_dynamics.gear = 1
+    var cornering := cornering_dynamics.step(0.016, 15.0, 15.0, 0.5, 0.0, 1.0, wheels)
+    _assert_true(float(cornering.get("traction_factor", 1.0)) < float(straight.get("traction_factor", 0.0)) * 0.90, "cornering consumes available traction")
+
+func _test_acceleration_loads_rear_and_braking_loads_front() -> void:
+    var wheels: Array[Dictionary] = [
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+    ]
+    var acceleration_dynamics := VehicleDynamics.new()
+    acceleration_dynamics.gear = 1
+    var acceleration := acceleration_dynamics.step(0.05, 4.0, 4.0, 1.0, 0.0, 0.0, wheels)
+    acceleration = acceleration_dynamics.step(0.05, 8.0, 8.0, 1.0, 0.0, 0.0, wheels)
+    _assert_true(float(acceleration.get("front_grip_bias", 1.0)) < 1.0, "acceleration transfers load away from the front axle")
+    _assert_true(float(acceleration.get("rear_grip_bias", 1.0)) > 1.0, "acceleration transfers load onto the rear axle")
+
+    var braking_dynamics := VehicleDynamics.new()
+    braking_dynamics.gear = 1
+    braking_dynamics.step(0.05, 8.0, 8.0, 0.0, 0.0, 0.0, wheels)
+    braking_dynamics.step(0.05, 4.0, 4.0, 0.0, 1.0, 0.0, wheels)
+    var braking := braking_dynamics.step(0.05, 0.0, 0.0, 0.0, 1.0, 0.0, wheels)
+    _assert_true(float(braking.get("front_grip_bias", 1.0)) > 1.0, "braking transfers load onto the front axle")
+    _assert_true(float(braking.get("rear_grip_bias", 1.0)) < 1.0, "braking transfers load away from the rear axle")
+
+func _test_automatic_gearbox_uses_rpm_for_sequential_shift() -> void:
+    var wheels: Array[Dictionary] = [
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+    ]
+    var dynamics := VehicleDynamics.new()
+    dynamics.gear = 1
+    dynamics.engine_rpm = 3500.0
+    dynamics.step(0.05, 12.0, 12.0, 1.0, 0.0, 0.0, wheels)
+    _assert_true(dynamics.gear == 2, "automatic gearbox shifts one gear at the RPM threshold")
+    _assert_true(int(dynamics.get_snapshot(43.2, "grass").get("shift_count", -1)) == 1, "automatic gearbox records the RPM-triggered shift")
+
+func _test_automatic_gearbox_downshifts_at_low_rpm() -> void:
+    var wheels: Array[Dictionary] = [
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+    ]
+    var dynamics := VehicleDynamics.new()
+    dynamics.gear = 3
+    dynamics.engine_rpm = 1200.0
+    dynamics.step(0.05, 4.0, 4.0, 0.0, 0.0, 0.0, wheels)
+    _assert_true(dynamics.gear == 2, "automatic gearbox downshifts when engine RPM falls below the threshold")
+    _assert_true(int(dynamics.get_snapshot(14.4, "grass").get("shift_count", -1)) == 1, "automatic gearbox records the downshift")
+
+func _test_drive_command_exposes_tuning_telemetry() -> void:
+    var wheels: Array[Dictionary] = [
+        {"contact": true, "grip": 0.95, "slip": 0.1, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.1, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.1, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.1, "traction": true},
+    ]
+    var dynamics := VehicleDynamics.new()
+    dynamics.gear = 1
+    var command := dynamics.step(0.016, 8.0, 8.0, 0.5, 0.0, 0.25, wheels)
+    for key in ["traction_factor", "front_grip_bias", "rear_grip_bias", "load_transfer", "longitudinal_acceleration", "cornering_grip_demand", "max_wheel_slip"]:
+        _assert_true(command.has(key), "drive command exposes %s" % key)
+    var snapshot := dynamics.get_snapshot(28.8, "grass")
+    for key in ["traction_factor", "front_grip_bias", "rear_grip_bias", "load_transfer", "longitudinal_acceleration", "cornering_grip_demand", "max_wheel_slip", "shift_count", "reset_count"]:
+        _assert_true(snapshot.has(key), "vehicle snapshot exposes %s" % key)
+
+func _test_engine_damage_does_not_compound_rpm_decay() -> void:
+    var wheels: Array[Dictionary] = [
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+    ]
+    var dynamics := VehicleDynamics.new()
+    dynamics.gear = 1
+    dynamics.engine_damage = 0.5
+    for step_index in range(120):
+        dynamics.step(0.05, 10.0, 10.0, 1.0, 0.0, 0.0, wheels)
+    _assert_true(dynamics.engine_rpm > 1500.0, "engine damage limits RPM without compounding decay to zero")
 
 func _assert_true(condition: bool, label: String) -> void:
     if condition:
