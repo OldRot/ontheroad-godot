@@ -83,4 +83,4 @@ func _build_hud() -> void:
 		var wheel_label := UiTheme.make_label(grid, "%s  AIRBORNE  GRIP 0.00  SLIP 0.00" % wheel_name, 12, UiTheme.COLOR_WARN)
 		_wheel_labels.append(wheel_label)
 	UiTheme.separator(column)
-	UiTheme.make_label(column, "WASD Sürüş  •  Space El Freni  •  R Sıfırla  •  X/L/T/B/G/Q/Z Sistemler", 11, UiTheme.COLOR_MUTED)
+	UiTheme.make_label(column, "WASD Sürüş  •  Space El Freni  •  R Sıfırla  •  C Kamera  •  X/L/T/B/G/Q/Z Sistemler", 11, UiTheme.COLOR_MUTED)

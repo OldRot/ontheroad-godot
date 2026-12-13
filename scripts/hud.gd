@@ -179,7 +179,7 @@ func _build_hud() -> void:
 
 	# Alt orta: tek satırlık ipucu + etkileşim bildirimi
 	_help_label = Label.new()
-	_help_label.text = "WASD Sürüş  •  E İn/Bin  •  Space El Freni  •  V Hava Durumu  •  R Sıfırla"
+	_help_label.text = "WASD Sürüş  •  E İn/Bin  •  C Kokpit Kamerası  •  Space El Freni  •  V Hava Durumu  •  R Sıfırla"
 	_help_label.position = Vector2(340.0, 630.0)
 	_help_label.size = Vector2(600.0, 20.0)
 	_help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

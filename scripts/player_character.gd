@@ -32,7 +32,7 @@ func _ready() -> void:
 		visible = false
 		collision_layer = 0
 		collision_mask = 0
-		global_position = _vehicle.global_position + _vehicle.global_basis * Vector3(-0.55, 0.40, 0.98)
+		global_position = _vehicle.global_position + _vehicle.global_basis * Vector3(-0.55, 0.40, 0.80)
 		_vehicle.set_occupant(self, seat_door)
 	_set_camera_mode(true)
 

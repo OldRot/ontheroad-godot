@@ -454,13 +454,13 @@ def build_body(high=True):
 
     # Simple interior volumes remain visible through the openings and glass.
     for side in (-1, 1):
-        for row, y in enumerate((-0.95, 0.28)):
+        for row, y in enumerate((-0.78, 0.34)):
             box(f"SeatBase_{side}_{row}", (side * 0.55, y, 1.28), (0.60, 0.58, 0.18), SEAT_MAT, 0.06, col, root)
             box(f"SeatBack_{side}_{row}", (side * 0.55, y + 0.23, 1.65), (0.60, 0.18, 0.72), SEAT_MAT, 0.06, col, root)
             box(f"HeadRest_{side}_{row}", (side * 0.55, y + 0.25, 2.08), (0.38, 0.16, 0.22), SEAT_MAT, 0.045, col, root)
-    box("CenterConsole", (0, -0.92, 1.42), (0.34, 0.85, 0.34), DARK_MAT, 0.04, col, root)
+    box("CenterConsole", (0, -0.78, 1.42), (0.34, 0.85, 0.34), DARK_MAT, 0.04, col, root)
     box("Dashboard", (0, -1.28, 1.63), (1.92, 0.38, 0.25), DARK_MAT, 0.04, col, root)
-    box("DashboardTop", (0, -1.34, 1.78), (1.84, 0.30, 0.07), SEAT_MAT, 0.02, col, root)
+    box("DashboardTop", (0, -1.34, 1.78), (1.84, 0.30, 0.07), DARK_MAT, 0.02, col, root)
     cylinder("SteeringWheel", (-0.55, -1.05, 1.73), 0.22, 0.045, DARK_MAT, (math.pi / 2, 0, 0), 16, col, root)
 
     build_front(col, root, high)

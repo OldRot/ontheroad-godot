@@ -24,12 +24,14 @@ func build_visual() -> void:
 	_high_body.position.y = BODY_GROUND_OFFSET
 	add_child(_high_body)
 	_apply_dirt_material(_high_body)
+	_apply_glass_material(_high_body)
 	_lod_body = BODY_LOD_SCENE.instantiate()
 	_lod_body.name = "BodyLOD"
 	_lod_body.position.y = BODY_GROUND_OFFSET
 	_lod_body.visible = false
 	add_child(_lod_body)
 	_apply_dirt_material(_lod_body)
+	_apply_glass_material(_lod_body)
 	_doors = VehicleDoors.new()
 	add_child(_doors)
 	_doors.build(_high_body)
@@ -68,6 +70,30 @@ func _apply_dirt_material(body: Node3D) -> void:
 			dirty.set_shader_parameter("dirt_color", Color(0.19, 0.115, 0.055))
 			mesh.set_surface_override_material(0, dirty)
 			_dirty_materials.append(dirty)
+
+func _apply_glass_material(body: Node3D) -> void:
+	# Lighten the imported smoked glass so the cabin reads from outside and the
+	# driver can see out through the windshield in first person.
+	for node in body.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh == null or mesh.mesh == null:
+			continue
+		for surface_index in range(mesh.mesh.get_surface_count()):
+			var surface := mesh.get_surface_override_material(surface_index)
+			if surface == null:
+				surface = mesh.get_active_material(surface_index)
+			if surface == null or not surface.resource_name.to_lower().contains("smokedglass"):
+				continue
+			var glass := surface.duplicate() as BaseMaterial3D
+			if glass == null:
+				continue
+			var albedo := glass.albedo_color
+			albedo.a = 0.38
+			glass.albedo_color = albedo
+			glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			glass.metallic = 0.1
+			glass.roughness = 0.08
+			mesh.set_surface_override_material(surface_index, glass)
 
 func _apply_tire_mud_material(wheel_visual: Node3D, wheel_index := -1) -> void:
 	for node in wheel_visual.find_children("*", "MeshInstance3D", true, false):

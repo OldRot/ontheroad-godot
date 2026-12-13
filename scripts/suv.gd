@@ -30,6 +30,9 @@ var _telemetry_timer := 0.0
 var _telemetry_samples: Array[Dictionary] = []
 var _occupant: Node3D
 var _occupant_seat := ""
+var _fp_camera: Camera3D
+var _steering_spinner: Node3D
+var _first_person := false
 var _weather_system: WeatherSystem
 
 func _ready() -> void:
@@ -45,6 +48,7 @@ func _ready() -> void:
 	_build_body()
 	_build_wheels()
 	_build_audio()
+	_build_cockpit()
 	contact_monitor = true
 	max_contacts_reported = 8
 	body_entered.connect(_on_body_entered)
@@ -307,9 +311,96 @@ func _process(_delta: float) -> void:
 	var camera := get_tree().get_first_node_in_group("vehicle_camera") as Camera3D
 	if camera != null and _visual != null:
 		_visual.set_lod(camera.global_position.distance_to(global_position) >= 38.0)
+	if _steering_spinner != null:
+		_steering_spinner.rotation.z = -steering * 2.4
+	if _fp_camera != null:
+		_fp_camera.rotation = Vector3(clampf(_camera_pitch + 0.02, -0.35, 0.45), PI - _camera_yaw, 0.0)
+
+func _build_cockpit() -> void:
+	var glb_wheel := _visual.find_child("SteeringWheel", true, false) as Node3D
+	if glb_wheel != null:
+		glb_wheel.visible = false
+	var plastic := StandardMaterial3D.new()
+	plastic.albedo_color = Color(0.07, 0.07, 0.08)
+	plastic.roughness = 0.6
+	var chrome := StandardMaterial3D.new()
+	chrome.albedo_color = Color(0.55, 0.58, 0.62)
+	chrome.metallic = 0.9
+	chrome.roughness = 0.3
+	var pivot := Node3D.new()
+	pivot.name = "SteeringPivot"
+	pivot.position = Vector3(-0.55, 0.63, 1.05)
+	pivot.rotation.x = -0.5
+	_visual.add_child(pivot)
+	_steering_spinner = Node3D.new()
+	_steering_spinner.name = "SteeringSpinner"
+	pivot.add_child(_steering_spinner)
+	var rim := MeshInstance3D.new()
+	var rim_mesh := TorusMesh.new()
+	rim_mesh.inner_radius = 0.16
+	rim_mesh.outer_radius = 0.20
+	rim_mesh.rings = 28
+	rim_mesh.ring_segments = 10
+	rim.mesh = rim_mesh
+	rim.rotation.x = PI * 0.5
+	rim.material_override = plastic
+	_steering_spinner.add_child(rim)
+	for index in range(3):
+		var spoke := MeshInstance3D.new()
+		var spoke_mesh := BoxMesh.new()
+		spoke_mesh.size = Vector3(0.36, 0.035, 0.025)
+		spoke.mesh = spoke_mesh
+		spoke.rotation.z = float(index) * PI / 3.0
+		spoke.material_override = plastic
+		_steering_spinner.add_child(spoke)
+	var hub := MeshInstance3D.new()
+	var hub_mesh := CylinderMesh.new()
+	hub_mesh.top_radius = 0.055
+	hub_mesh.bottom_radius = 0.055
+	hub_mesh.height = 0.05
+	hub.mesh = hub_mesh
+	hub.rotation.x = PI * 0.5
+	hub.material_override = chrome
+	_steering_spinner.add_child(hub)
+	var mirror_pivot := Node3D.new()
+	mirror_pivot.name = "RearViewMirror"
+	mirror_pivot.position = Vector3(-0.15, 1.32, 1.42)
+	mirror_pivot.rotation.x = -0.35
+	_visual.add_child(mirror_pivot)
+	for spec in [[Vector3(0.30, 0.09, 0.02), Vector3.ZERO, chrome], [Vector3(0.26, 0.065, 0.012), Vector3(0.0, 0.0, -0.014), plastic]]:
+		var part := MeshInstance3D.new()
+		var part_mesh := BoxMesh.new()
+		part_mesh.size = spec[0]
+		part.mesh = part_mesh
+		part.position = spec[1]
+		part.material_override = spec[2]
+		mirror_pivot.add_child(part)
+	_fp_camera = Camera3D.new()
+	_fp_camera.name = "DriverCamera"
+	_fp_camera.position = Vector3(-0.55, 1.02, 0.70)
+	_fp_camera.rotation.y = PI
+	_fp_camera.near = 0.05
+	_fp_camera.far = 400.0
+	_fp_camera.fov = 78.0
+	_fp_camera.current = false
+	add_child(_fp_camera)
+
+func set_first_person(on: bool) -> void:
+	_first_person = on
+	if _fp_camera == null:
+		return
+	if on:
+		_fp_camera.current = true
+	else:
+		_fp_camera.current = false
+		var chase := get_tree().get_first_node_in_group("vehicle_camera") as Camera3D
+		if chase != null:
+			chase.current = true
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
+	if event.is_action_pressed("toggle_camera") and _has_driver():
+		set_first_person(not _first_person)
+	elif event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -352,6 +443,7 @@ func set_occupant(occupant: Node3D, seat_door: String) -> void:
 func clear_occupant() -> void:
 	_occupant = null
 	_occupant_seat = ""
+	set_first_person(false)
 
 func has_occupant() -> bool:
 	return _occupant != null

@@ -19,6 +19,7 @@ const ACTION_KEYS := {
 	"shift_down": [KEY_Q],
 	"interact": [KEY_E],
 	"cycle_weather": [KEY_V],
+	"toggle_camera": [KEY_C],
 }
 
 static func configure() -> void:

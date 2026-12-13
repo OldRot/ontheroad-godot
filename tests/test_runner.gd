@@ -324,6 +324,19 @@ func _run_tests() -> void:
 		_assert_true(player.collision_layer == 0, "character collision is disabled while seated in the SUV")
 		_assert_true(camera != null and camera.current, "vehicle mode restores the chase camera")
 		_assert_true(first_person_camera != null and not first_person_camera.current, "vehicle mode deactivates the first-person camera")
+		var driver_camera := vehicle.get_node_or_null("DriverCamera") as Camera3D
+		_assert_true(driver_camera != null, "driver first-person camera exists")
+		vehicle.call("set_first_person", true)
+		await process_frame
+		_assert_true(driver_camera != null and driver_camera.current, "first-person mode activates the driver camera")
+		var steering_spinner := vehicle.get_node_or_null("VehicleVisual/SteeringPivot/SteeringSpinner") as Node3D
+		vehicle.steering = 0.4
+		await process_frame
+		_assert_true(steering_spinner != null and is_equal_approx(steering_spinner.rotation.z, -0.4 * 2.4), "steering wheel turns with the steering angle")
+		vehicle.steering = 0.0
+		vehicle.call("set_first_person", false)
+		await process_frame
+		_assert_true(camera != null and camera.current, "leaving first-person restores the chase camera")
 	_assert_true(vehicle.get_node_or_null("SurfaceSound") != null, "procedural surface audio exists")
 	_assert_true(vehicle.get_node_or_null("SkidSound") != null, "procedural skid audio exists")
 	_assert_true(vehicle.get_node_or_null("ImpactSound") != null, "procedural impact audio exists")
