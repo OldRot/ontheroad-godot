@@ -40,10 +40,18 @@ BIRCH_LEAF = None
 MAPLE_LEAF = None
 MAPLE_LEAF_2 = None
 GROUND_MAT = None
+SPRUCE_LEAF = None
+CYPRESS_LEAF = None
+WILLOW_LEAF = None
+BEECH_BARK = None
+CHERRY_LEAF = None
+CHERRY_LEAF_2 = None
+PALM_LEAF = None
 
 
 def setup_materials():
     global BARK, BARK_DARK, BIRCH_BARK, PINE_LEAF, OAK_LEAF, OAK_LEAF_LIGHT, BIRCH_LEAF, MAPLE_LEAF, MAPLE_LEAF_2, GROUND_MAT
+    global SPRUCE_LEAF, CYPRESS_LEAF, WILLOW_LEAF, BEECH_BARK, CHERRY_LEAF, CHERRY_LEAF_2, PALM_LEAF
     BARK = material("Bark", (0.165, 0.115, 0.075), 0.95)
     BARK_DARK = material("BarkDark", (0.09, 0.065, 0.045), 0.95)
     BIRCH_BARK = material("BirchBark", (0.72, 0.70, 0.64), 0.8)
@@ -54,6 +62,13 @@ def setup_materials():
     MAPLE_LEAF = material("MapleRed", (0.42, 0.13, 0.04), 1.0)
     MAPLE_LEAF_2 = material("MapleAmber", (0.55, 0.26, 0.06), 1.0)
     GROUND_MAT = material("StudioGround", (0.16, 0.18, 0.13), 1.0)
+    SPRUCE_LEAF = material("SpruceNeedles", (0.045, 0.11, 0.06), 1.0)
+    CYPRESS_LEAF = material("CypressLeaf", (0.035, 0.09, 0.045), 1.0)
+    WILLOW_LEAF = material("WillowLeaf", (0.20, 0.34, 0.12), 1.0)
+    BEECH_BARK = material("BeechBark", (0.38, 0.36, 0.33), 0.85)
+    CHERRY_LEAF = material("CherryBlossom", (0.62, 0.38, 0.44), 1.0)
+    CHERRY_LEAF_2 = material("CherryLight", (0.72, 0.52, 0.58), 1.0)
+    PALM_LEAF = material("PalmFrond", (0.09, 0.26, 0.10), 1.0)
 
 
 def limb(name, start, end, radius_start, radius_end, mat):
@@ -165,6 +180,107 @@ def build_maple():
         foliage_cluster(f"MapleCanopy_{index}", point + Vector((rng.uniform(-0.15, 0.15), rng.uniform(-0.15, 0.15), 0.2)), rng.uniform(0.95, 1.3), 0.85, mat, 500 + index * 9)
 
 
+def build_spruce():
+    trunk_chain("SpruceTrunk", [(0, 0, 0), (0.04, -0.02, 2.4), (0.08, -0.04, 4.8), (0.10, -0.05, 7.2)], 0.20, 0.05, BARK_DARK)
+    rng = random.Random(55)
+    for level, (height, reach, pad_radius) in enumerate([(2.2, 1.55, 0.95), (3.2, 1.35, 0.88), (4.2, 1.12, 0.78), (5.2, 0.88, 0.66), (6.2, 0.6, 0.5)]):
+        base = Vector((min(0.04 + height * 0.012, 0.10), -height * 0.008, height))
+        for branch in range(5):
+            angle = math.tau * branch / 5.0 + level * 0.6
+            end = base + Vector((math.cos(angle) * reach, math.sin(angle) * reach, 0.3))
+            limb(f"SpruceBranch_{level}_{branch}", base, end, 0.045, 0.02, BARK_DARK)
+            foliage_cluster(f"SprucePad_{level}_{branch}", end + Vector((0, 0, 0.15)), pad_radius, 0.38, SPRUCE_LEAF, 600 + level * 10 + branch)
+        foliage_cluster(f"SpruceCrown_{level}", base + Vector((0, 0, 0.4)), pad_radius * 0.75, 0.4, SPRUCE_LEAF, 650 + level)
+
+
+def build_cypress():
+    trunk_chain("CypressTrunk", [(0, 0, 0), (0.03, 0, 2.0), (0.05, 0, 4.2), (0.06, 0, 5.8)], 0.13, 0.04, BARK_DARK)
+    foliage_cluster("CypressLow", (0.03, 0, 2.0), 0.72, 1.9, CYPRESS_LEAF, 701)
+    foliage_cluster("CypressMid", (0.05, 0, 3.6), 0.88, 2.0, CYPRESS_LEAF, 702)
+    foliage_cluster("CypressHigh", (0.06, 0, 5.1), 0.66, 1.9, CYPRESS_LEAF, 703)
+    foliage_cluster("CypressTop", (0.06, 0, 6.1), 0.4, 1.6, CYPRESS_LEAF, 704)
+
+
+def build_poplar():
+    trunk_chain("PoplarTrunk", [(0, 0, 0), (-0.05, 0.02, 2.6), (-0.10, 0.03, 5.2), (-0.12, 0.04, 7.4)], 0.17, 0.05, BARK)
+    rng = random.Random(77)
+    for index, height in enumerate((3.6, 4.6, 5.6, 6.5, 7.2)):
+        offset = Vector((rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), height))
+        foliage_cluster(f"PoplarCrown_{index}", offset, rng.uniform(0.6, 0.85), 1.85, BIRCH_LEAF, 800 + index * 13)
+
+
+def build_willow():
+    trunk_chain("WillowTrunk", [(0, 0, 0), (0.08, 0.02, 1.3), (0.14, 0.03, 2.3)], 0.28, 0.16, BARK)
+    branch_ends = [
+        Vector((-2.1, -0.8, 3.2)), Vector((2.0, -1.0, 3.1)), Vector((-1.4, 1.6, 3.4)),
+        Vector((1.5, 1.5, 3.3)), Vector((0.2, -2.0, 3.0)), Vector((-0.4, 0.2, 4.2)),
+    ]
+    for index, end in enumerate(branch_ends):
+        limb(f"WillowLimb_{index}", (0.14, 0.03, 2.3), end, 0.09, 0.03, BARK)
+        out_dir = Vector((end.x, end.y, 0.0)).normalized()
+        foliage_cluster(f"WillowLeafA_{index}", end + out_dir * 0.3 + Vector((0, 0, 0.05)), 0.58, 1.5, WILLOW_LEAF, 900 + index * 17)
+        foliage_cluster(f"WillowLeafB_{index}", end + out_dir * 0.62 + Vector((0, 0, -0.55)), 0.5, 1.7, WILLOW_LEAF, 950 + index * 19)
+    foliage_cluster("WillowTop", (0.14, 0.03, 4.15), 0.85, 1.2, WILLOW_LEAF, 990)
+
+
+def build_linden():
+    trunk_chain("LindenTrunk", [(0, 0, 0), (0.04, 0, 1.5), (0.07, -0.02, 2.7)], 0.26, 0.13, BARK)
+    points = [Vector((-1.4, -0.5, 3.8)), Vector((1.3, -0.6, 4.0)), Vector((-1.0, 1.0, 4.2)), Vector((1.1, 0.9, 4.4)), Vector((0, 0, 5.0))]
+    for index, point in enumerate(points):
+        limb(f"LindenLimb_{index}", (0.07, -0.02, 2.7), point, 0.08, 0.03, BARK)
+        foliage_cluster(f"LindenCanopy_{index}", point + Vector((0, 0, 0.3)), 1.05, 0.95, OAK_LEAF_LIGHT if index % 2 else OAK_LEAF, 1000 + index * 17)
+
+
+def build_beech():
+    trunk_chain("BeechTrunk", [(0, 0, 0), (0.03, 0, 2.4), (0.06, -0.02, 4.8)], 0.22, 0.10, BEECH_BARK)
+    points = [Vector((-1.3, -0.4, 5.2)), Vector((1.2, -0.5, 5.4)), Vector((-0.9, 1.0, 5.8)), Vector((1.0, 0.9, 6.0)), Vector((0, 0, 6.6))]
+    for index, point in enumerate(points):
+        limb(f"BeechLimb_{index}", (0.06, -0.02, 4.8), point, 0.07, 0.025, BEECH_BARK)
+        foliage_cluster(f"BeechCanopy_{index}", point + Vector((0, 0, 0.35)), 1.15, 1.15, OAK_LEAF, 1100 + index * 19)
+
+
+def build_elm():
+    trunk_chain("ElmTrunk", [(0, 0, 0), (0.03, 0, 1.1), (0.05, 0, 2.0)], 0.30, 0.17, BARK)
+    points = [Vector((-1.6, -0.7, 4.9)), Vector((1.5, -0.8, 5.0)), Vector((-1.2, 1.1, 5.2)), Vector((1.3, 1.0, 5.3)), Vector((0, 0, 5.9))]
+    for index, point in enumerate(points):
+        limb(f"ElmLimb_{index}", (0.05, 0, 2.0), point, 0.10, 0.03, BARK)
+        foliage_cluster(f"ElmCanopy_{index}", point + Vector((0, 0, 0.25)), 1.1, 1.05, OAK_LEAF_LIGHT if index % 2 else OAK_LEAF, 1200 + index * 23)
+
+
+def build_chestnut():
+    trunk_chain("ChestnutTrunk", [(0, 0, 0), (0.06, 0.02, 1.4), (0.10, 0.02, 2.4)], 0.36, 0.20, BARK)
+    points = [
+        Vector((-2.1, -0.6, 3.9)), Vector((2.0, -0.7, 4.1)), Vector((-1.7, 1.3, 4.3)),
+        Vector((1.8, 1.2, 4.5)), Vector((0, 0, 5.2)), Vector((-0.4, -1.6, 4.4)),
+    ]
+    for index, point in enumerate(points):
+        limb(f"ChestnutLimb_{index}", (0.10, 0.02, 2.4), point, 0.11, 0.04, BARK)
+        foliage_cluster(f"ChestnutCanopy_{index}", point + Vector((0, 0, 0.3)), 1.45, 0.62, OAK_LEAF, 1300 + index * 29)
+
+
+def build_palm():
+    trunk_chain("PalmTrunk", [(0, 0, 0), (0.25, 0.05, 2.0), (0.65, 0.08, 4.0), (1.05, 0.10, 5.6)], 0.20, 0.11, BARK)
+    top = Vector((1.05, 0.10, 5.6))
+    for index in range(9):
+        angle = math.tau * index / 9.0 + 0.3
+        direction = Vector((math.cos(angle), math.sin(angle), 0.15)).normalized()
+        end = top + direction * 1.85 + Vector((0, 0, -0.95))
+        limb(f"PalmRib_{index}", top, end, 0.035, 0.01, PALM_LEAF)
+        frond = foliage_cluster(f"PalmFrond_{index}", top + direction * 1.3 + Vector((0, 0, -0.55)), 1.0, 0.5, PALM_LEAF, 1400 + index * 31)
+        frond.scale = (2.1, 0.55, 0.4)
+        frond.rotation_mode = "QUATERNION"
+        frond.rotation_quaternion = direction.to_track_quat("X", "Z")
+
+
+def build_cherry():
+    trunk_chain("CherryTrunk", [(0, 0, 0), (-0.04, 0.02, 1.2), (-0.07, 0.0, 2.2)], 0.24, 0.13, BARK_DARK)
+    points = [Vector((-1.3, -0.5, 3.6)), Vector((1.2, -0.6, 3.8)), Vector((-1.0, 1.0, 4.0)), Vector((1.1, 0.9, 4.2)), Vector((0, 0, 4.7))]
+    for index, point in enumerate(points):
+        limb(f"CherryLimb_{index}", (-0.07, 0.0, 2.2), point, 0.08, 0.03, BARK_DARK)
+        mat = CHERRY_LEAF if index % 2 == 0 else CHERRY_LEAF_2
+        foliage_cluster(f"CherryCanopy_{index}", point + Vector((0, 0, 0.3)), 1.0, 0.9, mat, 1500 + index * 37)
+
+
 def clear_scene():
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
@@ -239,8 +355,21 @@ def main():
         "oak": build_oak,
         "birch": build_birch,
         "maple": build_maple,
+        "spruce": build_spruce,
+        "cypress": build_cypress,
+        "poplar": build_poplar,
+        "willow": build_willow,
+        "linden": build_linden,
+        "beech": build_beech,
+        "elm": build_elm,
+        "chestnut": build_chestnut,
+        "palm": build_palm,
+        "cherry": build_cherry,
     }
     skip_render = "--skip-render" in "".join(sys.argv)
+    if "--only" in sys.argv:
+        only_names = sys.argv[sys.argv.index("--only") + 1].split(",")
+        builders = {name: builder for name, builder in builders.items() if name in only_names}
     for name, builder in builders.items():
         clear_scene()
         setup_studio()

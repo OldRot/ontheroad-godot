@@ -6,6 +6,16 @@ const TREE_PINE := preload("res://assets/trees/tree_pine.glb")
 const TREE_OAK := preload("res://assets/trees/tree_oak.glb")
 const TREE_BIRCH := preload("res://assets/trees/tree_birch.glb")
 const TREE_MAPLE := preload("res://assets/trees/tree_maple.glb")
+const TREE_SPRUCE := preload("res://assets/trees/tree_spruce.glb")
+const TREE_CYPRESS := preload("res://assets/trees/tree_cypress.glb")
+const TREE_POPLAR := preload("res://assets/trees/tree_poplar.glb")
+const TREE_WILLOW := preload("res://assets/trees/tree_willow.glb")
+const TREE_LINDEN := preload("res://assets/trees/tree_linden.glb")
+const TREE_BEECH := preload("res://assets/trees/tree_beech.glb")
+const TREE_ELM := preload("res://assets/trees/tree_elm.glb")
+const TREE_CHESTNUT := preload("res://assets/trees/tree_chestnut.glb")
+const TREE_PALM := preload("res://assets/trees/tree_palm.glb")
+const TREE_CHERRY := preload("res://assets/trees/tree_cherry.glb")
 const TERRAIN_SHADER := preload("res://shaders/terrain_weather.gdshader")
 const TREE_SHADER := preload("res://shaders/tree_weather.gdshader")
 const WORLD_HALF_SIZE := 2000.0
@@ -382,7 +392,7 @@ func _surface_material(color: Color, surface_type: String) -> ShaderMaterial:
 	return material
 
 func _add_tree(position: Vector3, scale_factor: float) -> void:
-	var tree_scenes := [TREE_OAK, TREE_PINE, TREE_BIRCH, TREE_MAPLE]
+	var tree_scenes := [TREE_OAK, TREE_PINE, TREE_BIRCH, TREE_MAPLE, TREE_SPRUCE, TREE_CYPRESS, TREE_POPLAR, TREE_WILLOW, TREE_LINDEN, TREE_BEECH, TREE_ELM, TREE_CHESTNUT, TREE_PALM, TREE_CHERRY]
 	var species_index := absi(int(position.x * 0.37 + position.z * 0.73)) % tree_scenes.size()
 	var tree: Node3D = tree_scenes[species_index].instantiate()
 	tree.position = position
