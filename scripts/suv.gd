@@ -447,13 +447,21 @@ func _build_cockpit() -> void:
 	screen.rotation.x = 0.42
 	screen.material_override = screen_mat
 	_visual.add_child(screen)
+	var screen_brow := MeshInstance3D.new()
+	var screen_brow_mesh := BoxMesh.new()
+	screen_brow_mesh.size = Vector3(0.38, 0.03, 0.03)
+	screen_brow.mesh = screen_brow_mesh
+	screen_brow.position = Vector3(0.0, 0.115, -0.005)
+	screen_brow.rotation.x = -0.4
+	screen_brow.material_override = chrome
+	screen_frame.add_child(screen_brow)
 	for vent_x in [-0.85, 0.85]:
 		var vent := MeshInstance3D.new()
 		var vent_mesh := BoxMesh.new()
 		vent_mesh.size = Vector3(0.22, 0.07, 0.02)
 		vent.mesh = vent_mesh
-		vent.position = Vector3(vent_x, 0.60, 1.10)
-		vent.rotation.x = 0.15
+		vent.position = Vector3(vent_x, 0.62, 1.12)
+		vent.rotation.x = 0.45
 		vent.material_override = plastic
 		_visual.add_child(vent)
 	var column := MeshInstance3D.new()
@@ -641,12 +649,22 @@ func _build_gauge_cluster(plastic: Material, chrome: Material) -> void:
 	panel.material_override = plastic
 	cluster.add_child(panel)
 	var hood := MeshInstance3D.new()
-	var hood_mesh := BoxMesh.new()
-	hood_mesh.size = Vector3(0.56, 0.03, 0.10)
+	var hood_mesh := PrismMesh.new()
+	hood_mesh.size = Vector3(0.56, 0.07, 0.20)
+	hood_mesh.left_to_right = 0.5
 	hood.mesh = hood_mesh
-	hood.position = Vector3(0.0, 0.115, 0.01)
+	hood.position = Vector3(0.0, 0.13, 0.03)
 	hood.material_override = plastic
 	cluster.add_child(hood)
+	for cheek_x in [-0.29, 0.29]:
+		var cheek := MeshInstance3D.new()
+		var cheek_mesh := BoxMesh.new()
+		cheek_mesh.size = Vector3(0.05, 0.20, 0.04)
+		cheek.mesh = cheek_mesh
+		cheek.position = Vector3(cheek_x, 0.0, 0.0)
+		cheek.rotation.z = signf(cheek_x) * 0.5
+		cheek.material_override = plastic
+		cluster.add_child(cheek)
 	var gauge_specs := [
 		[Vector3(-0.10, 0.01, -0.025), 0.095, white_mat, "SpeedNeedle", 9],
 		[Vector3(0.16, 0.01, -0.025), 0.072, red_mat, "RpmNeedle", 8],

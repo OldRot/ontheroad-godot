@@ -379,7 +379,7 @@ def build_body(high=True):
         for y in (-1.72, -0.52, 0.58, 1.95):
             box(f"CabinPillar_{side}_{y}", (side * 1.15, y, 1.92), (0.11, 0.09, 1.72), BODY_MAT, 0.018, col, root)
     box("WindshieldHeader", (0, -1.48, 2.56), (2.32, 0.18, 0.18), BODY_MAT, 0.03, col, root)
-    box("Cowl", (0, -1.55, 1.80), (2.18, 0.18, 0.50), BODY_MAT, 0.035, col, root)
+    prism_yz("Cowl", 0, 2.18, [(-1.62, 1.55), (-1.45, 1.55), (-1.35, 2.05), (-1.52, 2.05)], BODY_MAT, col, root)
     for side in (-1, 1):
         beam(f"WindshieldPillar_{side}", (side * 1.12, -1.55, 1.68), (side * 1.12, -1.22, 2.66), 0.11, 0.11, BODY_MAT, col, root)
         beam(f"RearPillar_{side}", (side * 1.12, 2.36, 1.58), (side * 1.12, 2.12, 2.66), 0.12, 0.12, BODY_MAT, col, root)
@@ -459,7 +459,7 @@ def build_body(high=True):
             box(f"SeatBack_{side}_{row}", (side * 0.55, y + 0.23, 1.65), (0.60, 0.18, 0.72), SEAT_MAT, 0.06, col, root)
             box(f"HeadRest_{side}_{row}", (side * 0.55, y + 0.25, 2.08), (0.38, 0.16, 0.22), SEAT_MAT, 0.045, col, root)
     box("CenterConsole", (0, -0.78, 1.42), (0.34, 0.85, 0.34), DARK_MAT, 0.04, col, root)
-    box("Dashboard", (0, -1.28, 1.63), (1.92, 0.38, 0.25), DARK_MAT, 0.04, col, root)
+    prism_yz("Dashboard", 0, 1.92, [(-1.45, 1.35), (-1.10, 1.35), (-1.18, 1.78), (-1.42, 1.78)], DARK_MAT, col, root)
     box("DashboardTop", (0, -1.34, 1.78), (1.84, 0.30, 0.07), DARK_MAT, 0.02, col, root)
     cylinder("SteeringWheel", (-0.55, -1.05, 1.73), 0.22, 0.045, DARK_MAT, (math.pi / 2, 0, 0), 16, col, root)
 
