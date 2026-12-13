@@ -8,6 +8,7 @@ foliage is noise-displaced icosphere clusters with flat shading.
 import math
 import os
 import random
+import sys
 
 import bpy
 from mathutils import Vector
@@ -73,7 +74,7 @@ def limb(name, start, end, radius_start, radius_end, mat):
 
 def foliage_cluster(name, center, radius, scale_z, mat, seed):
     rng = random.Random(seed)
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=radius, location=center)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=radius, location=center)
     obj = bpy.context.object
     obj.name = name
     obj.scale.z = scale_z
@@ -198,6 +199,33 @@ def setup_studio():
     bpy.context.scene.camera = camera
 
 
+def join_by_material():
+    groups = {}
+    for obj in list(bpy.context.scene.objects):
+        if obj.type != "MESH" or obj.name == "StudioGround":
+            continue
+        mat_name = obj.data.materials[0].name if obj.data.materials else "None"
+        groups.setdefault(mat_name, []).append(obj)
+    for objects in groups.values():
+        if len(objects) < 2:
+            continue
+        bpy.ops.object.select_all(action="DESELECT")
+        for obj in objects:
+            obj.select_set(True)
+        bpy.context.view_layer.objects.active = objects[0]
+        bpy.ops.object.join()
+
+
+def export_tree(name):
+    trees_dir = os.path.join(ROOT, "assets", "trees")
+    os.makedirs(trees_dir, exist_ok=True)
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in bpy.context.scene.objects:
+        if obj.type == "MESH" and obj.name != "StudioGround":
+            obj.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(trees_dir, f"tree_{name}.glb"), export_format="GLB", use_selection=True, export_apply=False, export_yup=True)
+
+
 def main():
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
@@ -212,12 +240,16 @@ def main():
         "birch": build_birch,
         "maple": build_maple,
     }
+    skip_render = "--skip-render" in "".join(sys.argv)
     for name, builder in builders.items():
         clear_scene()
         setup_studio()
         builder()
-        scene.render.filepath = os.path.join(RENDER_DIR, f"tree_{name}.png")
-        bpy.ops.render.render(write_still=True)
+        join_by_material()
+        export_tree(name)
+        if not skip_render:
+            scene.render.filepath = os.path.join(RENDER_DIR, f"tree_{name}.png")
+            bpy.ops.render.render(write_still=True)
         print("RENDERED", name)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(SOURCE_DIR, "trees.blend"))
     print("DONE_TREES")

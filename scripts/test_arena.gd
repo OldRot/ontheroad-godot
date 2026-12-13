@@ -3,6 +3,10 @@ extends Node3D
 const ROCK_SCENE := preload("res://scenes/rock.tscn")
 const TERRAIN_SHADER := preload("res://shaders/terrain_weather.gdshader")
 const TREE_SHADER := preload("res://shaders/tree_weather.gdshader")
+const TREE_PINE := preload("res://assets/trees/tree_pine.glb")
+const TREE_OAK := preload("res://assets/trees/tree_oak.glb")
+const TREE_BIRCH := preload("res://assets/trees/tree_birch.glb")
+const TREE_MAPLE := preload("res://assets/trees/tree_maple.glb")
 
 func _ready() -> void:
 	_add_ground()
@@ -82,36 +86,13 @@ func _add_trees() -> void:
 		_add_tree(tree_positions[index], index)
 
 func _add_tree(position: Vector3, index: int) -> void:
-	var trunk := MeshInstance3D.new()
-	var trunk_mesh := CylinderMesh.new()
-	trunk_mesh.top_radius = 0.22
-	trunk_mesh.bottom_radius = 0.32
-	trunk_mesh.height = 3.2
-	trunk_mesh.radial_segments = 7
-	trunk.mesh = trunk_mesh
-	trunk.position = position + Vector3(0.0, 1.6, 0.0)
-	trunk.material_override = _tree_material(Color(0.27, 0.18, 0.11))
-	trunk.add_to_group("weather_tree_mesh")
-	add_child(trunk)
-
-	var crown_offsets := [
-		Vector3(0.0, 4.5, 0.0), Vector3(0.85, 3.9, 0.3), Vector3(-0.8, 4.05, -0.25), Vector3(0.15, 5.35, -0.4),
-	]
-	var crown_radii := [1.55, 1.05, 0.95, 0.85]
-	for blob_index in range(crown_offsets.size()):
-		var crown := MeshInstance3D.new()
-		var crown_mesh := SphereMesh.new()
-		crown_mesh.radius = crown_radii[blob_index]
-		crown_mesh.height = crown_radii[blob_index] * 2.0
-		crown_mesh.radial_segments = 10
-		crown_mesh.rings = 6
-		crown.mesh = crown_mesh
-		crown.position = position + crown_offsets[blob_index]
-		crown.scale = Vector3(1.0, 0.82, 1.0)
-		crown.rotation_degrees.y = float(index * 3 + blob_index) * 23.0
-		crown.material_override = _tree_material(Color(0.16, 0.34, 0.19).lightened(float(blob_index) * 0.03))
-		crown.add_to_group("weather_tree_mesh")
-		add_child(crown)
+	var tree_scenes := [TREE_OAK, TREE_PINE, TREE_BIRCH, TREE_MAPLE]
+	var tree: Node3D = tree_scenes[index % tree_scenes.size()].instantiate()
+	tree.position = position
+	tree.rotation.y = float(index) * 0.7
+	var tree_scale := 0.9 + 0.25 * fmod(float(index) * 0.37, 1.0)
+	tree.scale = Vector3.ONE * tree_scale
+	add_child(tree)
 
 func _add_grass_tufts() -> void:
 	var tuft_mesh := SphereMesh.new()
