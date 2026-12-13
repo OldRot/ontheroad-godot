@@ -80,13 +80,13 @@ if ARGS.mode == "clay":
     SIDEWALL_MAT = material("ClaySidewall", (0.13, 0.135, 0.14), roughness=0.88)
     RIM_MAT = material("ClayRim", (0.40, 0.42, 0.43), metallic=0.35, roughness=0.48)
 else:
-    BODY_MAT = material("BodyPaint", (0.34, 0.40, 0.33), metallic=0.05, roughness=0.40)
-    ARMOR_MAT = material("ArmorPanel", (0.27, 0.31, 0.27), metallic=0.08, roughness=0.46)
+    BODY_MAT = material("BodyPaint", (0.055, 0.060, 0.068), metallic=0.65, roughness=0.42)
+    ARMOR_MAT = material("ArmorPanel", (0.090, 0.095, 0.105), metallic=0.55, roughness=0.50)
     DARK_MAT = material("RawMetal", (0.055, 0.065, 0.068), metallic=0.55, roughness=0.60)
-    GLASS_MAT = material("SmokedGlass", (0.025, 0.07, 0.09), roughness=0.12, alpha=0.58, transmission=0.18)
+    GLASS_MAT = material("SmokedGlass", (0.015, 0.045, 0.060), roughness=0.08, alpha=0.72, transmission=0.0)
     CHROME_MAT = material("GalvanizedMetal", (0.25, 0.29, 0.31), metallic=0.9, roughness=0.38)
-    LIGHT_MAT = material("Headlight", (0.8, 0.86, 0.7), roughness=0.18, emission=((0.85, 0.9, 0.7), 0.85))
-    AMBER_MAT = material("AmberBeacon", (1.0, 0.12, 0.01), roughness=0.2, emission=((1.0, 0.08, 0.005), 1.6))
+    LIGHT_MAT = material("Headlight", (0.72, 0.75, 0.58), roughness=0.18, emission=((0.85, 0.88, 0.66), 0.35))
+    AMBER_MAT = material("AmberBeacon", (1.0, 0.30, 0.02), roughness=0.2, emission=((1.0, 0.22, 0.01), 0.85))
     RED_MAT = material("Taillight", (0.30, 0.004, 0.002), roughness=0.24, emission=((0.32, 0.003, 0.001), 1.0))
     TIRE_MAT = material("TireRubber", (0.032, 0.034, 0.036), roughness=0.92)
     TREAD_MAT = material("TireTread", (0.022, 0.023, 0.025), roughness=0.97)
@@ -374,15 +374,17 @@ def build_body(high=True):
     box("RoofCrown", (0, 0.50, 2.845), (1.74, 3.46, 0.07), BODY_MAT, 0.03, col, root)
     for side in (-1, 1):
         box(f"ShoulderRail_{side}", (side * 1.15, 0.46, 1.91), (0.10, 4.00, 0.11), ARMOR_MAT, 0.025, col, root)
+        box(f"CantRail_{side}", (side * 1.15, 0.46, 2.52), (0.12, 4.00, 0.20), BODY_MAT, 0.025, col, root)
         for y in (-1.72, -0.76, 0.26, 1.30):
             box(f"CabinPillar_{side}_{y}", (side * 1.15, y, 1.92), (0.11, 0.09, 1.72), BODY_MAT, 0.018, col, root)
+    box("WindshieldHeader", (0, -1.48, 2.56), (2.32, 0.18, 0.18), BODY_MAT, 0.03, col, root)
     box("Cowl", (0, -1.55, 1.80), (2.18, 0.18, 0.50), BODY_MAT, 0.035, col, root)
     for side in (-1, 1):
         beam(f"WindshieldPillar_{side}", (side * 1.12, -1.55, 1.68), (side * 1.12, -1.22, 2.66), 0.11, 0.11, BODY_MAT, col, root)
         beam(f"RearPillar_{side}", (side * 1.12, 2.36, 1.58), (side * 1.12, 2.12, 2.66), 0.12, 0.12, BODY_MAT, col, root)
     box("RearBulkhead", (0, 2.34, 2.00), (2.14, 0.15, 1.22), BODY_MAT, 0.035, col, root)
 
-    windshield = box("Windshield", (0, -1.55, 2.03), (1.98, 0.06, 0.84), GLASS_MAT, 0.01, col, root)
+    windshield = box("Windshield", (0, -1.52, 2.12), (1.98, 0.06, 1.02), GLASS_MAT, 0.01, col, root)
     windshield.rotation_euler.x = math.radians(-18)
 
     # Two passenger doors, a solid cargo side section and an upper cargo hatch
@@ -399,31 +401,32 @@ def build_body(high=True):
             door = panel_yz(f"Door_{index}_{suffix}", side * 1.205, 0.12, profile, ARMOR_MAT, col, root, 0.014)
             box(f"Door_{index}_{suffix}_Inset", (0.0, 0.0, -0.05), (0.025, 0.70, 0.42), BODY_MAT, 0.018, col, door)
             box(f"Door_{index}_{suffix}_Sill", (0.0, 0.0, bottom - 1.45), (0.16, (y1-y0)*0.92, 0.07), DARK_MAT, 0.018, col, door)
-            if index in (1, 2):
-                frame_height = 0.62
-                frame_center = 0.55
+            if index in (1, 2, 3):
+                frame_height = 0.74
+                frame_center = 0.74
                 box(f"Door_{index}_{suffix}_WindowFrameTop", (0.0, 0.0, frame_center + frame_height * 0.5), (0.085, (y1-y0)*0.94, 0.065), DARK_MAT, 0.012, col, door)
                 for edge in (-1, 1):
                     box(f"Door_{index}_{suffix}_WindowFrame_{edge}", (0.0, edge * (y1-y0) * 0.45, frame_center), (0.085, 0.065, frame_height), DARK_MAT, 0.012, col, door)
-                window_name = {1: "Front", 2: "Rear"}[index]
-                box(f"{window_name}Window_{suffix}", (-side * 0.052, 0.0, frame_center), (0.04, (y1-y0)*0.86, frame_height*0.88), GLASS_MAT, 0.01, col, door)
+                window_name = {1: "Front", 2: "Rear", 3: "Cargo"}[index]
+                box(f"{window_name}Window_{suffix}", (-side * 0.052, 0.0, frame_center), (0.04, (y1-y0)*0.86, frame_height*0.92), GLASS_MAT, 0.01, col, door)
             box(f"Handle_{index}_{suffix}", (side * 1.285, center_y + 0.22, 1.70), (0.065, 0.22, 0.06), DARK_MAT, 0.012, col, root)
             # Fixed rubber seals frame each aperture and remain on the body when
             # the door opens, producing a real shut-line instead of a cut edge.
             for edge_y in (y0, y1):
                 box(f"DoorSeal_{index}_{suffix}_{edge_y}", (side * 1.285, edge_y, (bottom + top) * 0.5), (0.035, 0.045, top - bottom), DARK_MAT, 0.008, col, root)
             box(f"DoorSealTop_{index}_{suffix}", (side * 1.285, center_y, top), (0.035, y1 - y0, 0.045), DARK_MAT, 0.008, col, root)
+        box(f"RearQuarterGlass_{suffix}", (side * 1.15, 1.82, 2.22), (0.05, 0.92, 0.62), GLASS_MAT, 0.01, col, root)
         box(f"SideStep_{side}", (side * 1.29, 0.15, 0.47), (0.30, 3.38, 0.13), DARK_MAT, 0.025, col, root)
         for y in (-0.70, 0.85):
             box(f"StepBracket_{side}_{y}", (side * 1.17, y, 0.43), (0.20, 0.14, 0.36), DARK_MAT, 0.015, col, root)
-        box(f"MirrorArm_{side}", (side * 1.37, -1.58, 2.17), (0.40, 0.07, 0.07), DARK_MAT, 0.012, col, root)
-        box(f"Mirror_{side}", (side * 1.60, -1.56, 2.19), (0.17, 0.21, 0.32), ARMOR_MAT, 0.035, col, root)
+        box(f"MirrorArm_{side}", (side * 1.36, -1.58, 2.17), (0.44, 0.10, 0.10), DARK_MAT, 0.012, col, root)
+        box(f"Mirror_{side}", (side * 1.56, -1.56, 2.19), (0.18, 0.22, 0.34), ARMOR_MAT, 0.035, col, root)
 
     # Solid side quarters cover the wheel wells; boolean-cut openings remove
     # the tyre volume without producing fragile, self-intersecting profiles.
     for side in (-1, 1):
         front = box(f"FrontFenderPanel_{side}", (side * 1.19, -2.34, 1.17), (0.16, 1.56, 0.90), BODY_MAT, 0.025, col, root)
-        rear = box(f"RearQuarter_{side}", (side * 1.19, 2.24, 1.17), (0.16, 1.88, 0.90), BODY_MAT, 0.025, col, root)
+        rear = box(f"RearQuarter_{side}", (side * 1.19, 2.24, 1.30), (0.16, 1.88, 1.16), BODY_MAT, 0.025, col, root)
         cut_wheel_openings(front, (-2.30,), 0.66, 0.78)
         cut_wheel_openings(rear, (2.30,), 0.66, 0.78)
     rear_cargo = prism_yz("RearCargo", 0, 2.32, [(2.30, 1.34), (3.16, 1.34), (3.16, 2.08), (2.48, 2.66), (2.30, 2.66)], BODY_MAT, col, root)
@@ -456,7 +459,7 @@ def build_body(high=True):
 
 def build_front(col, root, high):
     box("FrontBumper", (0, -3.02, 0.78), (2.66, 0.38, 0.44), DARK_MAT, 0.05, col, root)
-    box("Splitter", (0, -3.24, 0.48), (2.72, 0.48, 0.10), CHROME_MAT, 0.018, col, root)
+    box("Splitter", (0, -3.13, 0.54), (2.30, 0.26, 0.09), DARK_MAT, 0.018, col, root)
     box("GrilleBack", (0, -2.82, 1.43), (1.54, 0.10, 0.86), DARK_MAT, 0.015, col, root)
     for x in (-0.60, -0.30, 0.0, 0.30, 0.60):
         box(f"GrilleV_{x}", (x, -2.89, 1.43), (0.07, 0.09, 0.78), CHROME_MAT, 0.008, col, root)
@@ -492,10 +495,17 @@ def build_roof_rig(col, root, high):
         cylinder(f"SpotlightLens_{x}", (x, -1.42, 3.12), 0.12, 0.03, LIGHT_MAT, (math.pi / 2, 0, 0), 14, col, root)
     box("BeaconBase", (0.68, 1.52, 3.07), (0.42, 0.28, 0.10), DARK_MAT, 0.015, col, root)
     box("Beacon", (0.68, 1.52, 3.23), (0.26, 0.18, 0.24), AMBER_MAT, 0.035, col, root)
+    for foot_x in (-0.91, 0.91):
+        for foot_y in (-1.20, 2.00):
+            box(f"RoofRailFoot_{foot_x}_{foot_y}", (foot_x, foot_y, 2.90), (0.16, 0.16, 0.12), DARK_MAT, 0.015, col, root)
     if high:
-        cylinder("SnorkelLower", (1.31, -1.88, 1.72), 0.10, 1.15, DARK_MAT, (0, 0, 0), 12, col, root)
-        cylinder("SnorkelUpper", (1.31, -2.05, 2.55), 0.10, 1.20, DARK_MAT, (0, 0, 0), 12, col, root)
-        box("SnorkelHead", (1.31, -2.18, 3.13), (0.28, 0.36, 0.16), DARK_MAT, 0.035, col, root)
+        cylinder("SnorkelLower", (1.30, -1.90, 1.70), 0.10, 1.10, DARK_MAT, (0, 0, 0), 12, col, root)
+        cylinder("SnorkelElbow", (1.30, -1.99, 2.30), 0.10, 0.36, DARK_MAT, (math.radians(55), 0, 0), 12, col, root)
+        cylinder("SnorkelUpper", (1.30, -2.08, 2.72), 0.10, 0.82, DARK_MAT, (0, 0, 0), 12, col, root)
+        box("SnorkelHead", (1.30, -2.14, 3.16), (0.28, 0.34, 0.18), ARMOR_MAT, 0.035, col, root)
+        box("SnorkelIntake", (1.30, -2.32, 3.16), (0.20, 0.04, 0.12), DARK_MAT, 0.008, col, root)
+        box("SnorkelBracketLow", (1.24, -1.90, 1.45), (0.20, 0.11, 0.11), DARK_MAT, 0.010, col, root)
+        box("SnorkelBracketHigh", (1.24, -2.00, 2.45), (0.20, 0.11, 0.11), DARK_MAT, 0.010, col, root)
 
 
 # -----------------------------------------------------------------------------
