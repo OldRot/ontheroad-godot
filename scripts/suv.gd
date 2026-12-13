@@ -422,6 +422,89 @@ func _build_cockpit() -> void:
 		vent.rotation.x = -0.42
 		vent.material_override = plastic
 		_visual.add_child(vent)
+	var column := MeshInstance3D.new()
+	var column_mesh := CylinderMesh.new()
+	column_mesh.top_radius = 0.032
+	column_mesh.bottom_radius = 0.032
+	column_mesh.height = 0.34
+	column.mesh = column_mesh
+	column.position = Vector3(-0.55, 0.66, 1.20)
+	column.rotation.x = PI * 0.5
+	column.material_override = plastic
+	_visual.add_child(column)
+	for visor_x in [-0.55, 0.55]:
+		var visor := MeshInstance3D.new()
+		var visor_mesh := BoxMesh.new()
+		visor_mesh.size = Vector3(0.44, 0.18, 0.02)
+		visor.mesh = visor_mesh
+		visor.position = Vector3(visor_x, 1.36, 1.40)
+		visor.rotation.x = 0.55
+		var visor_mat := StandardMaterial3D.new()
+		visor_mat.albedo_color = Color(0.16, 0.16, 0.17)
+		visor_mat.roughness = 0.9
+		visor.material_override = visor_mat
+		_visual.add_child(visor)
+	var dome_mat := StandardMaterial3D.new()
+	dome_mat.albedo_color = Color(0.95, 0.88, 0.70)
+	dome_mat.emission_enabled = true
+	dome_mat.emission = Color(1.0, 0.85, 0.60)
+	dome_mat.emission_energy_multiplier = 0.8
+	var dome := MeshInstance3D.new()
+	var dome_mesh := BoxMesh.new()
+	dome_mesh.size = Vector3(0.18, 0.015, 0.09)
+	dome.mesh = dome_mesh
+	dome.position = Vector3(0.0, 1.48, 0.85)
+	dome.material_override = dome_mat
+	_visual.add_child(dome)
+	var belt_mat := StandardMaterial3D.new()
+	belt_mat.albedo_color = Color(0.30, 0.07, 0.07)
+	belt_mat.roughness = 0.9
+	for sx in [-0.55, 0.55]:
+		var strap := MeshInstance3D.new()
+		var strap_mesh := BoxMesh.new()
+		strap_mesh.size = Vector3(0.09, 0.60, 0.015)
+		strap.mesh = strap_mesh
+		strap.position = Vector3(sx, 0.62, 0.655)
+		strap.rotation.z = -signf(sx) * 0.64
+		strap.material_override = belt_mat
+		_visual.add_child(strap)
+		var buckle := MeshInstance3D.new()
+		var buckle_mesh := BoxMesh.new()
+		buckle_mesh.size = Vector3(0.07, 0.09, 0.03)
+		buckle.mesh = buckle_mesh
+		buckle.position = Vector3(sx - signf(sx) * 0.23, 0.30, 0.66)
+		buckle.material_override = chrome
+		_visual.add_child(buckle)
+	for pedal_x in [-0.68, -0.50]:
+		var pedal := MeshInstance3D.new()
+		var pedal_mesh := BoxMesh.new()
+		pedal_mesh.size = Vector3(0.09, 0.14, 0.02)
+		pedal.mesh = pedal_mesh
+		pedal.position = Vector3(pedal_x, 0.04, 1.33)
+		pedal.rotation.x = -0.5
+		pedal.material_override = plastic
+		_visual.add_child(pedal)
+	var nav_mat := StandardMaterial3D.new()
+	nav_mat.albedo_color = Color(0.3, 0.8, 0.9)
+	nav_mat.emission_enabled = true
+	nav_mat.emission = Color(0.3, 0.8, 0.9)
+	nav_mat.emission_energy_multiplier = 0.7
+	var nav_arrow := MeshInstance3D.new()
+	var nav_mesh := BoxMesh.new()
+	nav_mesh.size = Vector3(0.11, 0.11, 0.005)
+	nav_arrow.mesh = nav_mesh
+	nav_arrow.position = Vector3(-0.08, 0.01, -0.010)
+	nav_arrow.rotation.z = PI * 0.25
+	nav_arrow.material_override = nav_mat
+	screen.add_child(nav_arrow)
+	for bar_spec in [[Vector3(0.09, 0.035, -0.010), Vector3(0.17, 0.014, 0.005)], [Vector3(0.07, -0.02, -0.010), Vector3(0.13, 0.014, 0.005)]]:
+		var bar := MeshInstance3D.new()
+		var bar_mesh := BoxMesh.new()
+		bar_mesh.size = bar_spec[1]
+		bar.mesh = bar_mesh
+		bar.position = bar_spec[0]
+		bar.material_override = chrome
+		screen.add_child(bar)
 	var mirror_pivot := Node3D.new()
 	mirror_pivot.name = "RearViewMirror"
 	mirror_pivot.position = Vector3(-0.15, 1.32, 1.42)
@@ -507,9 +590,9 @@ func _build_gauge_cluster(plastic: Material, chrome: Material) -> void:
 	hood.material_override = plastic
 	cluster.add_child(hood)
 	var gauge_specs := [
-		[Vector3(-0.10, 0.01, -0.025), 0.095, white_mat, "SpeedNeedle"],
-		[Vector3(0.16, 0.01, -0.025), 0.072, red_mat, "RpmNeedle"],
-		[Vector3(-0.245, 0.0, -0.025), 0.038, amber_mat, "FuelNeedle"],
+		[Vector3(-0.10, 0.01, -0.025), 0.095, white_mat, "SpeedNeedle", 9],
+		[Vector3(0.16, 0.01, -0.025), 0.072, red_mat, "RpmNeedle", 8],
+		[Vector3(-0.245, 0.0, -0.025), 0.038, amber_mat, "FuelNeedle", 3],
 	]
 	for spec in gauge_specs:
 		var gauge_pos: Vector3 = spec[0]
@@ -537,6 +620,19 @@ func _build_gauge_cluster(plastic: Material, chrome: Material) -> void:
 		rim_ring.rotation.x = PI * 0.5
 		rim_ring.material_override = chrome
 		cluster.add_child(rim_ring)
+		var tick_count: int = spec[4]
+		for tick_index in range(tick_count):
+			var tick_fraction := float(tick_index) / float(maxi(tick_count - 1, 1))
+			var tick_angle := lerpf(-2.35, 2.35, tick_fraction) if String(spec[3]) != "FuelNeedle" else lerpf(-1.2, 1.2, tick_fraction)
+			var tick := MeshInstance3D.new()
+			var tick_mesh := BoxMesh.new()
+			tick_mesh.size = Vector3(0.008, 0.02, 0.004)
+			tick.mesh = tick_mesh
+			var tick_dir := Vector2(-sin(tick_angle), cos(tick_angle))
+			tick.position = gauge_pos + Vector3(tick_dir.x, tick_dir.y, -0.012) * (radius - 0.014) + Vector3(0.0, 0.0, -0.004)
+			tick.rotation.z = tick_angle
+			tick.material_override = needle_mat
+			cluster.add_child(tick)
 		var needle_pivot := Node3D.new()
 		needle_pivot.name = spec[3]
 		needle_pivot.position = gauge_pos + Vector3(0.0, 0.0, -0.020)

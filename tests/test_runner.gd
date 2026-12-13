@@ -345,6 +345,8 @@ func _run_tests() -> void:
 		await process_frame
 		var speed_needle := vehicle.get_node_or_null("VehicleVisual/GaugeCluster/SpeedNeedle") as Node3D
 		_assert_true(speed_needle != null and speed_needle.rotation.z > -1.6 and speed_needle.rotation.z < 0.0, "speedometer needle sweeps clockwise with vehicle speed")
+		var gauge_cluster := vehicle.get_node_or_null("VehicleVisual/GaugeCluster") as Node3D
+		_assert_true(gauge_cluster != null and gauge_cluster.get_child_count() > 12, "gauge cluster has dials, rims and tick marks")
 		vehicle.linear_velocity = Vector3.ZERO
 		await process_frame
 		_assert_true(camera != null and camera.current, "leaving first-person restores the chase camera")
