@@ -30,6 +30,7 @@ var _telemetry_timer := 0.0
 var _telemetry_samples: Array[Dictionary] = []
 var _occupant: Node3D
 var _occupant_seat := ""
+var _weather_system: WeatherSystem
 
 func _ready() -> void:
 	_spawn_transform = global_transform
@@ -74,19 +75,26 @@ func _physics_process(delta: float) -> void:
 	_update_telemetry(delta)
 	_previous_velocity = linear_velocity
 
+func _get_weather_system() -> WeatherSystem:
+	if not is_instance_valid(_weather_system):
+		_weather_system = get_tree().get_first_node_in_group("weather_system") as WeatherSystem
+	return _weather_system
+
 func _update_wheel_states(delta: float) -> void:
 	var speed := linear_velocity.length()
 	var surface_counts := {}
+	var rain := 0.0
+	var weather := _get_weather_system()
+	if weather != null:
+		rain = float(weather.get_weather_snapshot().get("rain", 0.0))
 	for index in range(_wheel_states.size()):
 		var wheel := _get_wheel_by_index(index)
 		if wheel == null:
 			continue
 		var detected_surface := _detect_wheel_surface(wheel)
 		_wheel_states[index].update(delta, wheel, detected_surface, speed)
-		var weather := get_tree().get_first_node_in_group("weather_system") as WeatherSystem
 		if weather != null:
-			var weather_snapshot: Dictionary = weather.get_weather_snapshot()
-			_wheel_states[index].apply_rain(delta, float(weather_snapshot.get("rain", 0.0)), detected_surface)
+			_wheel_states[index].apply_rain(delta, rain, detected_surface)
 		if _wheel_states[index].contact:
 			surface_counts[detected_surface] = int(surface_counts.get(detected_surface, 0)) + 1
 	var dominant_surface := _current_surface

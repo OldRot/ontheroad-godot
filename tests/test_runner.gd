@@ -21,6 +21,9 @@ func _run_tests() -> void:
 	_assert_true(str(ProjectSettings.get_setting("application/run/main_scene", "")) == "res://scenes/vehicle_lab.tscn", "vehicle laboratory is the default main scene")
 	_assert_true(scene.get_node_or_null("TestArena") == null, "open-world scene excludes the controlled vehicle test arena")
 	_assert_true(scene.get_node_or_null("OpenWorldTerrain") != null, "open-world scene keeps its dedicated terrain")
+	var terrain := scene.get_node_or_null("OpenWorldTerrain")
+	_assert_true(terrain != null and terrain.get_node_or_null("EskiAntenStructure") != null, "antenna landmark has a terrain structure")
+	_assert_true(terrain != null and terrain.get_node_or_null("HaritaIstasyonuStructure") != null, "station landmark has a terrain structure")
 
 	var vehicle: VehicleBody3D = scene.get_node_or_null("SUV")
 	_assert_true(vehicle != null, "SUV exists")

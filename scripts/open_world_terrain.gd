@@ -13,6 +13,7 @@ func _ready() -> void:
 	_add_world_ground()
 	_add_road_network()
 	_add_biomes()
+	_add_landmark_structures()
 	_add_forest_clusters()
 	_add_boundary_markers()
 
@@ -34,6 +35,69 @@ func _add_biomes() -> void:
 	_add_surface_box(Vector3(162.0, 0.14, -12.0), Vector3(48.0, 0.24, 28.0), Color(0.48, 0.38, 0.20), "DryRiver", "rock")
 	_add_surface_box(Vector3(-58.0, 0.12, 152.0), Vector3(52.0, 0.20, 42.0), Color(0.25, 0.31, 0.20), "ForestVillage", "grass")
 	_add_surface_box(Vector3(88.0, 0.13, -82.0), Vector3(40.0, 0.22, 34.0), Color(0.38, 0.34, 0.22), "CampGround", "grass")
+
+func _add_landmark_structures() -> void:
+	_add_antenna_site()
+	_add_station_site()
+
+func _add_antenna_site() -> void:
+	var position := Vector3(34.0, 0.0, 142.0)
+	_add_surface_box(position + Vector3(0.0, 0.12, 0.0), Vector3(22.0, 0.18, 22.0), Color(0.38, 0.36, 0.33), "AntennaPad", "rock")
+	var root := Node3D.new()
+	root.name = "EskiAntenStructure"
+	root.position = position
+	add_child(root)
+	_add_visual_box(root, "AntennaBase", Vector3(2.6, 1.0, 2.6), Vector3(0.0, 0.5, 0.0), Color(0.45, 0.44, 0.40), true)
+	_add_visual_box(root, "AntennaMast", Vector3(0.35, 14.0, 0.35), Vector3(0.0, 8.0, 0.0), Color(0.30, 0.31, 0.33), true)
+	_add_visual_box(root, "AntennaCrossarmLow", Vector3(5.0, 0.22, 0.22), Vector3(0.0, 11.0, 0.0), Color(0.35, 0.36, 0.38))
+	_add_visual_box(root, "AntennaCrossarmMid", Vector3(4.0, 0.22, 0.22), Vector3(0.0, 12.8, 0.0), Color(0.35, 0.36, 0.38))
+	_add_visual_box(root, "AntennaCrossarmHigh", Vector3(3.0, 0.22, 0.22), Vector3(0.0, 14.4, 0.0), Color(0.35, 0.36, 0.38))
+	_add_visual_box(root, "AntennaBeacon", Vector3(0.5, 0.5, 0.5), Vector3(0.0, 15.3, 0.0), Color(0.90, 0.25, 0.15), false, 2.0)
+
+func _add_station_site() -> void:
+	var position := Vector3(-168.0, 0.0, -14.0)
+	_add_surface_box(position + Vector3(0.0, 0.12, 0.0), Vector3(26.0, 0.18, 22.0), Color(0.32, 0.32, 0.31), "StationPad", "road")
+	var root := Node3D.new()
+	root.name = "HaritaIstasyonuStructure"
+	root.position = position
+	add_child(root)
+	_add_visual_box(root, "StationPlatform", Vector3(10.0, 0.6, 6.0), Vector3(0.0, 0.3, 0.0), Color(0.42, 0.40, 0.36), true)
+	_add_visual_box(root, "StationBackWall", Vector3(10.0, 3.2, 0.4), Vector3(0.0, 2.2, -2.8), Color(0.48, 0.38, 0.26), true)
+	for corner in [Vector3(-4.6, 0.0, 2.6), Vector3(4.6, 0.0, 2.6), Vector3(-4.6, 0.0, -2.6), Vector3(4.6, 0.0, -2.6)]:
+		_add_visual_box(root, "StationPost", Vector3(0.35, 3.4, 0.35), corner + Vector3(0.0, 2.3, 0.0), Color(0.36, 0.27, 0.18), true)
+	_add_visual_box(root, "StationRoof", Vector3(11.0, 0.3, 7.0), Vector3(0.0, 4.15, 0.0), Color(0.55, 0.32, 0.20), true)
+	_add_visual_box(root, "StationSignPost", Vector3(0.25, 2.4, 0.25), Vector3(7.5, 1.2, 4.5), Color(0.36, 0.27, 0.18), true)
+	_add_visual_box(root, "StationSignBoard", Vector3(2.2, 0.9, 0.12), Vector3(7.5, 2.2, 4.5), Color(0.85, 0.68, 0.28))
+
+func _add_visual_box(parent: Node3D, box_name: String, size: Vector3, offset: Vector3, color: Color, collide := false, emission_energy := 0.0) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.name = box_name
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	instance.mesh = mesh
+	instance.position = offset
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.85
+	if emission_energy > 0.0:
+		material.emission_enabled = true
+		material.emission = color
+		material.emission_energy_multiplier = emission_energy
+	instance.material_override = material
+	parent.add_child(instance)
+	if collide:
+		var body := StaticBody3D.new()
+		body.name = box_name + "Collision"
+		body.position = offset
+		body.collision_layer = 2
+		body.collision_mask = 1
+		var shape := BoxShape3D.new()
+		shape.size = size
+		var collision := CollisionShape3D.new()
+		collision.shape = shape
+		body.add_child(collision)
+		parent.add_child(body)
+	return instance
 
 func _add_forest_clusters() -> void:
 	var rng := RandomNumberGenerator.new()

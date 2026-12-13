@@ -25,4 +25,10 @@ KILL / FIX NOTES:
 - Surfaces use physical friction differences; rock collision size, slope and suspension behavior are the main tuning variables.
 - Success is judged in the real player test; this brief is not a shipping-game roadmap.
 
-RESULT: pending player playtest
+EVIDENCE (2026-12-13):
+- The vehicle laboratory (`scenes/vehicle_lab.tscn`) is the default scene: controlled TestArena, SUV, chase camera and a dedicated telemetry HUD showing speed, gear, RPM, surface, per-wheel contact/grip/slip, load transfer, cornering cost and run timer.
+- Headless verification on Godot 4.7.2: `tests/test_vehicle_dynamics.gd` 36/36, `tests/test_open_world.gd` 29/29, `tests/test_runner.gd` 247/247 assertions pass with exit code 0.
+- A daylight laboratory capture (`tests/vehicle_lab.png`) was visually inspected: SUV, single terrain system and HUD telemetry are visible with no overlapping-terrain artifact.
+- Tester controls: WASD/arrows to drive, Space handbrake, R reset, X drive mode, L diff lock, T traction control, B ABS, G/H/F/Q/Z gearbox and service keys (see `assets/mechanics-development.md`).
+
+RESULT: pending player playtest — the keep/kill/retune verdict must come from an uncoached driver session in the vehicle laboratory, not from automated tests.
