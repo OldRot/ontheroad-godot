@@ -2,6 +2,8 @@ extends Node3D
 
 const LAB_SCENE := "res://scenes/vehicle_lab.tscn"
 const WORLD_SCENE := "res://main.tscn"
+const LAB_THUMB := "res://docs/lab-thumb.jpg"
+const WORLD_THUMB := "res://docs/world-thumb.jpg"
 
 var _dim: ColorRect
 var _help_panel: PanelContainer
@@ -11,6 +13,9 @@ var _camera_slider: HSlider
 var _volume_value: Label
 var _camera_value: Label
 var _first_button: Button
+var _focus_marker: Label
+var _focused_button: Button
+var _time := 0.0
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -18,6 +23,17 @@ func _ready() -> void:
 	_build_ui()
 	if _first_button != null:
 		_first_button.grab_focus()
+
+func _process(delta: float) -> void:
+	_time += delta
+	if _focus_marker == null:
+		return
+	if _focused_button != null and is_instance_valid(_focused_button) and _focused_button.visible:
+		var rect := _focused_button.get_global_rect()
+		_focus_marker.visible = true
+		_focus_marker.position = rect.position + Vector2(-30.0, rect.size.y * 0.5 - 13.0 + sin(_time * 5.0) * 3.0)
+	else:
+		_focus_marker.visible = false
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
@@ -40,15 +56,15 @@ func _build_ui() -> void:
 	_dim.visible = false
 	layer.add_child(_dim)
 
-	var column := VBoxContainer.new()
-	column.position = Vector2(64.0, 128.0)
-	column.add_theme_constant_override("separation", 10)
-	layer.add_child(column)
-
-	var title := UiTheme.make_label(column, "OT", 84, UiTheme.COLOR_TEXT)
+	# Başlık bloğu (sol üst)
+	var title_column := VBoxContainer.new()
+	title_column.position = Vector2(64.0, 54.0)
+	title_column.add_theme_constant_override("separation", 6)
+	layer.add_child(title_column)
+	var title := UiTheme.make_label(title_column, "OT", 76, UiTheme.COLOR_TEXT)
 	title.add_theme_constant_override("outline_size", 10)
 	title.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.35))
-	var subtitle := UiTheme.make_label(column, "O F F - R O A D   P R O T O T İ P E", 15, UiTheme.COLOR_ACCENT)
+	var subtitle := UiTheme.make_label(title_column, "O F F - R O A D   P R O T O T İ P E", 15, UiTheme.COLOR_ACCENT)
 	subtitle.add_theme_constant_override("outline_size", 6)
 	subtitle.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.45))
 	var accent_line := HSeparator.new()
@@ -58,17 +74,31 @@ func _build_ui() -> void:
 	accent_line.add_theme_stylebox_override("separator", line_style)
 	accent_line.custom_minimum_size = Vector2(120.0, 0.0)
 	accent_line.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	column.add_child(accent_line)
+	title_column.add_child(accent_line)
 
-	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(0.0, 26.0)
-	column.add_child(spacer)
+	# Yardımcı tuşlar (sağ üst)
+	var utility := VBoxContainer.new()
+	utility.position = Vector2(1046.0, 48.0)
+	utility.add_theme_constant_override("separation", 8)
+	layer.add_child(utility)
+	_make_small_button(utility, "NASIL OYNANIR", "help")
+	_make_small_button(utility, "AYARLAR", "settings")
+	_make_small_button(utility, "ÇIKIŞ", "quit")
 
-	_first_button = _make_button(column, "OYNA", "lab")
-	_make_button(column, "KEŞİF", "world")
-	_make_button(column, "NASIL OYNANIR", "help")
-	_make_button(column, "AYARLAR", "settings")
-	_make_button(column, "ÇIKIŞ", "quit")
+	# Harita seçimi kartları (alt orta)
+	var section := UiTheme.make_label(layer, "H A R İ T A   S E Ç", 13, UiTheme.COLOR_MUTED)
+	section.position = Vector2(268.0, 396.0)
+	var cards := HBoxContainer.new()
+	cards.position = Vector2(268.0, 428.0)
+	cards.add_theme_constant_override("separation", 24)
+	layer.add_child(cards)
+	_first_button = _make_map_card(cards, "LABORATUVAR", "Fizik testi • telemetri • kontrollü parkur", LAB_THUMB, "lab")
+	_make_map_card(cards, "AÇIK DÜNYA", "Serbest keşif • dinamik hava • 4 km dünya", WORLD_THUMB, "world")
+
+	_focus_marker = UiTheme.make_label(layer, ">", 24, UiTheme.COLOR_ACCENT)
+	_focus_marker.add_theme_constant_override("outline_size", 6)
+	_focus_marker.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.5))
+	_focus_marker.visible = false
 
 	var version := UiTheme.make_label(layer, "", 11, UiTheme.COLOR_MUTED)
 	version.text = "v0.1 PROTOTİP  •  GODOT 4.7"
@@ -99,6 +129,47 @@ func _make_button(parent: Container, text: String, action: String) -> Button:
 	button.add_theme_stylebox_override("pressed", _button_style(Color(0.10, 0.24, 0.30, 0.95), UiTheme.COLOR_ACCENT))
 	button.add_theme_stylebox_override("focus", _button_style(Color(0.0, 0.0, 0.0, 0.0), UiTheme.COLOR_ACCENT))
 	button.pressed.connect(Callable(self, "_on_menu_action").bind(action))
+	button.focus_entered.connect(_on_button_focused.bind(button))
+	button.mouse_entered.connect(button.grab_focus)
+	parent.add_child(button)
+	return button
+
+func _make_small_button(parent: Container, text: String, action: String) -> Button:
+	var button := _make_button(parent, text, action)
+	button.custom_minimum_size = Vector2(170.0, 40.0)
+	button.add_theme_font_size_override("font_size", 14)
+	return button
+
+func _make_map_card(parent: Container, title_text: String, description: String, image_path: String, action: String) -> Button:
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(360.0, 190.0)
+	button.add_theme_stylebox_override("normal", _button_style(Color(0.04, 0.07, 0.09, 0.72), Color(UiTheme.COLOR_BORDER, 0.55)))
+	button.add_theme_stylebox_override("hover", _button_style(Color(0.08, 0.16, 0.20, 0.88), UiTheme.COLOR_ACCENT))
+	button.add_theme_stylebox_override("pressed", _button_style(Color(0.10, 0.24, 0.30, 0.95), UiTheme.COLOR_ACCENT))
+	button.add_theme_stylebox_override("focus", _button_style(Color(0.0, 0.0, 0.0, 0.0), UiTheme.COLOR_ACCENT))
+	var thumb := TextureRect.new()
+	thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	thumb.stretch_mode = TextureRect.STRETCH_SCALE
+	thumb.custom_minimum_size = Vector2(348.0, 104.0)
+	thumb.texture = load(image_path)
+	thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(thumb)
+	thumb.position = Vector2(6.0, 6.0)
+	thumb.size = Vector2(348.0, 104.0)
+	var card_title := UiTheme.make_label(button, title_text, 22, UiTheme.COLOR_TEXT)
+	card_title.position = Vector2(18.0, 120.0)
+	card_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var card_desc := UiTheme.make_label(button, description, 12, UiTheme.COLOR_MUTED)
+	card_desc.position = Vector2(18.0, 152.0)
+	card_desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var card_action := UiTheme.make_label(button, "SEÇ >", 13, UiTheme.COLOR_ACCENT)
+	card_action.position = Vector2(252.0, 156.0)
+	card_action.size = Vector2(90.0, 20.0)
+	card_action.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	card_action.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.pressed.connect(Callable(self, "_on_menu_action").bind(action))
+	button.focus_entered.connect(_on_button_focused.bind(button))
+	button.mouse_entered.connect(button.grab_focus)
 	parent.add_child(button)
 	return button
 
@@ -112,6 +183,9 @@ func _button_style(background: Color, border: Color) -> StyleBoxFlat:
 	style.content_margin_left = 20.0
 	style.content_margin_right = 12.0
 	return style
+
+func _on_button_focused(button: Button) -> void:
+	_focused_button = button
 
 func _on_menu_action(action: String) -> void:
 	match action:
