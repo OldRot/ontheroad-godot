@@ -428,8 +428,8 @@ func _build_cockpit() -> void:
 	var screen_frame_mesh := BoxMesh.new()
 	screen_frame_mesh.size = Vector3(0.44, 0.24, 0.02)
 	screen_frame.mesh = screen_frame_mesh
-	screen_frame.position = Vector3(0.02, 0.82, 1.32)
-	screen_frame.rotation.x = -0.42
+	screen_frame.position = Vector3(0.02, 0.74, 1.26)
+	screen_frame.rotation.x = 0.42
 	screen_frame.material_override = chrome
 	_visual.add_child(screen_frame)
 	var screen_mat := StandardMaterial3D.new()
@@ -441,8 +441,8 @@ func _build_cockpit() -> void:
 	var screen_mesh := BoxMesh.new()
 	screen_mesh.size = Vector3(0.40, 0.20, 0.012)
 	screen.mesh = screen_mesh
-	screen.position = Vector3(0.02, 0.825, 1.305)
-	screen.rotation.x = -0.42
+	screen.position = Vector3(0.02, 0.745, 1.245)
+	screen.rotation.x = 0.42
 	screen.material_override = screen_mat
 	_visual.add_child(screen)
 	for vent_x in [-0.85, 0.85]:
@@ -450,8 +450,8 @@ func _build_cockpit() -> void:
 		var vent_mesh := BoxMesh.new()
 		vent_mesh.size = Vector3(0.22, 0.07, 0.02)
 		vent.mesh = vent_mesh
-		vent.position = Vector3(vent_x, 0.58, 1.08)
-		vent.rotation.x = -0.42
+		vent.position = Vector3(vent_x, 0.60, 1.10)
+		vent.rotation.x = 0.15
 		vent.material_override = plastic
 		_visual.add_child(vent)
 	var column := MeshInstance3D.new()
@@ -460,7 +460,7 @@ func _build_cockpit() -> void:
 	column_mesh.bottom_radius = 0.045
 	column_mesh.height = 0.34
 	column.mesh = column_mesh
-	column.position = Vector3(-0.55, 0.60, 1.26)
+	column.position = Vector3(-0.55, 0.54, 1.26)
 	column.rotation.x = PI * 0.5
 	column.material_override = plastic
 	_visual.add_child(column)
@@ -523,19 +523,19 @@ func _build_cockpit() -> void:
 	nav_mat.emission_energy_multiplier = 0.7
 	var nav_arrow := MeshInstance3D.new()
 	var nav_mesh := BoxMesh.new()
-	nav_mesh.size = Vector3(0.11, 0.11, 0.005)
+	nav_mesh.size = Vector3(0.07, 0.07, 0.005)
 	nav_arrow.mesh = nav_mesh
-	nav_arrow.position = Vector3(-0.08, 0.01, -0.010)
+	nav_arrow.position = Vector3(-0.10, 0.02, -0.010)
 	nav_arrow.rotation.z = PI * 0.25
 	nav_arrow.material_override = nav_mat
 	screen.add_child(nav_arrow)
-	for bar_spec in [[Vector3(0.09, 0.035, -0.010), Vector3(0.17, 0.014, 0.005)], [Vector3(0.07, -0.02, -0.010), Vector3(0.13, 0.014, 0.005)]]:
+	for bar_spec in [[Vector3(0.06, 0.03, -0.010), Vector3(0.16, 0.012, 0.005)], [Vector3(0.05, -0.015, -0.010), Vector3(0.12, 0.012, 0.005)]]:
 		var bar := MeshInstance3D.new()
 		var bar_mesh := BoxMesh.new()
 		bar_mesh.size = bar_spec[1]
 		bar.mesh = bar_mesh
 		bar.position = bar_spec[0]
-		bar.material_override = chrome
+		bar.material_override = nav_mat
 		screen.add_child(bar)
 	var mirror_pivot := Node3D.new()
 	mirror_pivot.name = "RearViewMirror"
@@ -562,10 +562,10 @@ func _build_cockpit() -> void:
 		spot.visible = false
 		_visual.add_child(spot)
 		_headlight_spots.append(spot)
-	for stalk_spec in [[Vector3(-0.70, 0.68, 1.14), 0.35, Vector3(-0.79, 0.71, 1.14)], [Vector3(-0.40, 0.64, 1.14), -0.25, Vector3(-0.31, 0.62, 1.14)]]:
+	for stalk_spec in [[Vector3(-0.71, 0.60, 1.13), 0.35, Vector3(-0.80, 0.63, 1.13)], [Vector3(-0.39, 0.57, 1.13), -0.25, Vector3(-0.30, 0.55, 1.13)]]:
 		var stalk := MeshInstance3D.new()
 		var stalk_box := BoxMesh.new()
-		stalk_box.size = Vector3(0.16, 0.025, 0.025)
+		stalk_box.size = Vector3(0.16, 0.02, 0.02)
 		stalk.mesh = stalk_box
 		stalk.position = stalk_spec[0]
 		stalk.rotation.z = stalk_spec[1]
@@ -629,7 +629,7 @@ func _build_gauge_cluster(plastic: Material, chrome: Material) -> void:
 	amber_mat.emission_energy_multiplier = 0.5
 	var cluster := Node3D.new()
 	cluster.name = "GaugeCluster"
-	cluster.position = Vector3(-0.55, 0.88, 1.18)
+	cluster.position = Vector3(-0.55, 0.74, 1.22)
 	cluster.rotation.x = 0.42
 	_visual.add_child(cluster)
 	var panel := MeshInstance3D.new()
@@ -640,9 +640,9 @@ func _build_gauge_cluster(plastic: Material, chrome: Material) -> void:
 	cluster.add_child(panel)
 	var hood := MeshInstance3D.new()
 	var hood_mesh := BoxMesh.new()
-	hood_mesh.size = Vector3(0.56, 0.05, 0.16)
+	hood_mesh.size = Vector3(0.56, 0.03, 0.10)
 	hood.mesh = hood_mesh
-	hood.position = Vector3(0.0, 0.13, 0.02)
+	hood.position = Vector3(0.0, 0.115, 0.01)
 	hood.material_override = plastic
 	cluster.add_child(hood)
 	var gauge_specs := [
