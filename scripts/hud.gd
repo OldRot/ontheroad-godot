@@ -41,6 +41,8 @@ func _process(_delta: float) -> void:
 		_gear_label.text = "GEAR: N"
 	else:
 		_gear_label.text = "GEAR: %d" % gear
+	var gear_color := UiTheme.COLOR_DANGER if (_gear_label.text == "HANDBRAKE: LOCKED" or _gear_label.text == "BRAKE") else UiTheme.COLOR_ACCENT
+	_gear_label.add_theme_color_override("font_color", gear_color)
 	var fuel := float(snapshot.get("fuel", 0.0))
 	var damage := float(snapshot.get("damage", 0.0))
 	var surface := str(snapshot.get("surface", "grass"))
@@ -121,6 +123,7 @@ func _process(_delta: float) -> void:
 					float(reward.get("fuel", 0.0)),
 					int(round(float(reward.get("damage", 0.0)) * 100.0)),
 				]
+			_exploration_event_label.visible = not _exploration_event_label.text.is_empty()
 
 func _get_landmark_name(landmark_id: String, world_snapshot: Dictionary) -> String:
 	for landmark in world_snapshot.get("landmarks", []):
@@ -147,70 +150,33 @@ func _compass_direction(bearing_degrees: float) -> String:
 	return "Kuzeybatı"
 
 func _build_hud() -> void:
-	var panel := PanelContainer.new()
-	panel.position = Vector2(18.0, 18.0)
-	panel.custom_minimum_size = Vector2(205.0, 0.0)
-	add_child(panel)
+	# Sol üst küme: hız, vites ve araç durumu
+	var cluster := UiTheme.panel_column(self, Vector2(16.0, 16.0), 236.0)
+	_speed_label = UiTheme.make_label(cluster, "000 km/h", 34, UiTheme.COLOR_TEXT)
+	_gear_label = UiTheme.make_label(cluster, "GEAR: N", 17, UiTheme.COLOR_ACCENT)
+	UiTheme.separator(cluster)
+	_status_label = UiTheme.make_label(cluster, "4WD • DIFF OPEN • TC ON", 12, UiTheme.COLOR_TEXT)
+	_weather_label = UiTheme.make_label(cluster, "WEATHER: CLEAR • WIND 0.4", 12, UiTheme.COLOR_MUTED)
 
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 14)
-	margin.add_theme_constant_override("margin_top", 10)
-	margin.add_theme_constant_override("margin_right", 14)
-	margin.add_theme_constant_override("margin_bottom", 10)
-	panel.add_child(margin)
-
-	var column := VBoxContainer.new()
-	margin.add_child(column)
-
-	_speed_label = Label.new()
-	_speed_label.text = "000 km/h"
-	_speed_label.add_theme_font_size_override("font_size", 28)
-	column.add_child(_speed_label)
-
-	_gear_label = Label.new()
-	_gear_label.text = "GEAR: N"
-	_gear_label.add_theme_font_size_override("font_size", 16)
-	column.add_child(_gear_label)
-
-	_status_label = Label.new()
-	_status_label.text = "4WD • DIFF OPEN • TC ON"
-	_status_label.add_theme_font_size_override("font_size", 12)
-	column.add_child(_status_label)
-
-	_weather_label = Label.new()
-	_weather_label.text = "WEATHER: CLEAR • WIND 0.4"
-	_weather_label.add_theme_font_size_override("font_size", 12)
-	column.add_child(_weather_label)
-
-	_help_label = Label.new()
-	_help_label.text = "W / Up: Forward  •  S / Down: Brake / Reverse\nA / D: Steer  •  Mouse: Camera  •  E: Enter / Exit\nSpace: Handbrake  •  X: Drive  •  L: Diff\nT: TC  •  B: ABS  •  G: Gearbox  •  Q/Z: Shift\nV: Weather  •  H: Repair  •  F: Refuel  •  R: Reset"
-	_help_label.add_theme_font_size_override("font_size", 13)
-	column.add_child(_help_label)
-
-	_interaction_label = Label.new()
-	_interaction_label.text = "E: ARAÇTAN İN • WASD: ARAÇ"
-	_interaction_label.add_theme_font_size_override("font_size", 16)
-	_interaction_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.28))
-	column.add_child(_interaction_label)
-	_exploration_label = Label.new()
-	_exploration_label.text = "KEŞİF 0%"
-	_exploration_label.add_theme_font_size_override("font_size", 13)
-	column.add_child(_exploration_label)
-
-	_exploration_target_label = Label.new()
+	# Üst orta: keşif hedefi ve keşif olayı
+	var objective := UiTheme.panel_column(self, Vector2(452.0, 16.0), 376.0, UiTheme.COLOR_ACCENT)
+	UiTheme.make_label(objective, "KEŞİF HEDEFİ", 11, UiTheme.COLOR_MUTED)
+	_exploration_target_label = UiTheme.make_label(objective, "HEDEF: —", 16, UiTheme.COLOR_ACCENT)
 	_exploration_target_label.name = "ExplorationTargetLabel"
-	_exploration_target_label.text = "HEDEF: —"
-	_exploration_target_label.add_theme_font_size_override("font_size", 13)
-	_exploration_target_label.add_theme_color_override("font_color", Color(0.45, 0.92, 1.0))
-	column.add_child(_exploration_target_label)
-
-	_exploration_event_label = Label.new()
+	_exploration_event_label = UiTheme.make_label(objective, "", 13, UiTheme.COLOR_GOOD)
 	_exploration_event_label.name = "ExplorationEventLabel"
-	_exploration_event_label.text = ""
-	_exploration_event_label.add_theme_font_size_override("font_size", 13)
-	_exploration_event_label.add_theme_color_override("font_color", Color(0.55, 1.0, 0.62))
-	column.add_child(_exploration_event_label)
+	_exploration_label = UiTheme.make_label(objective, "KEŞİF 0%", 12, UiTheme.COLOR_MUTED)
+
+	# Alt orta: etkileşim bildirimi
+	var prompt := UiTheme.panel_column(self, Vector2(390.0, 656.0), 500.0, UiTheme.COLOR_WARN)
+	_interaction_label = UiTheme.make_label(prompt, "E: ARAÇTAN İN • WASD: ARAÇ", 15, UiTheme.COLOR_WARN)
+	_interaction_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	# Sol alt: kısayol yardımı (silik, ikincil bilgi)
+	var help_panel := UiTheme.panel_column(self, Vector2(16.0, 600.0), 342.0, Color(0.42, 0.50, 0.55, 0.35))
+	_help_label = UiTheme.make_label(help_panel, "W/S: İleri-Geri • A/D: Direksiyon • Fare: Kamera • E: İn/Bin\nSpace: El freni • X: Sürüş • L: Diferansiyel • T: Çekiş • B: ABS\nG: Vites kutusu • Q/Z: Vites • V: Hava • H: Onar • F: Yakıt • R: Sıfırla", 11, UiTheme.COLOR_MUTED)
+
 	_minimap = Minimap.new()
-	_minimap.position = Vector2(1020.0, 24.0)
+	_minimap.position = Vector2(1028.0, 16.0)
 	_minimap.size = Minimap.MAP_SIZE
 	add_child(_minimap)

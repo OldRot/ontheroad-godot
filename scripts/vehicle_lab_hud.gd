@@ -7,6 +7,8 @@ var _lab: Node
 var _status_label: Label
 var _transfer_label: Label
 var _wheel_labels: Array[Label] = []
+var _rpm_bar: ProgressBar
+var _rpm_fill: StyleBoxFlat
 
 func _ready() -> void:
 	_vehicle = get_parent().get_node("SUV") as OffroadSUV
@@ -30,6 +32,10 @@ func _process(_delta: float) -> void:
 		"ON" if bool(vehicle_snapshot.get("traction_control", true)) else "OFF",
 		"LOCK" if bool(vehicle_snapshot.get("diff_lock", false)) else "OPEN",
 	]
+	var rpm := float(vehicle_snapshot.get("engine_rpm", 0.0))
+	if _rpm_bar != null:
+		_rpm_bar.value = rpm
+		_rpm_fill.bg_color = UiTheme.COLOR_WARN if rpm >= 3150.0 else UiTheme.COLOR_ACCENT
 	var load_transfer := float(vehicle_snapshot.get("load_transfer", 0.0))
 	var transfer_direction := "NEUTRAL"
 	if load_transfer > 0.01:
@@ -50,6 +56,7 @@ func _process(_delta: float) -> void:
 			continue
 		var wheel_state: Dictionary = wheel_states[index]
 		var contact_text := "CONTACT" if bool(wheel_state.get("contact", false)) else "AIRBORNE"
+		_wheel_labels[index].add_theme_color_override("font_color", UiTheme.COLOR_GOOD if bool(wheel_state.get("contact", false)) else UiTheme.COLOR_WARN)
 		_wheel_labels[index].text = "%s  %s  GRIP %.2f  SLIP %.2f" % [
 			WHEEL_NAMES[index],
 			contact_text,
@@ -58,47 +65,33 @@ func _process(_delta: float) -> void:
 		]
 
 func _build_hud() -> void:
-	var panel := PanelContainer.new()
-	panel.position = Vector2(18.0, 18.0)
-	panel.custom_minimum_size = Vector2(390.0, 0.0)
-	add_child(panel)
+	var column := UiTheme.panel_column(self, Vector2(16.0, 16.0), 408.0, UiTheme.COLOR_ACCENT)
+	UiTheme.make_label(column, "VEHICLE PHYSICS LAB", 22, UiTheme.COLOR_ACCENT)
+	UiTheme.separator(column, UiTheme.COLOR_ACCENT)
 
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 14)
-	margin.add_theme_constant_override("margin_top", 12)
-	margin.add_theme_constant_override("margin_right", 14)
-	margin.add_theme_constant_override("margin_bottom", 12)
-	panel.add_child(margin)
+	_status_label = UiTheme.make_label(column, "000 km/h  •  GEAR N  •  850 RPM", 17, UiTheme.COLOR_TEXT)
+	_rpm_bar = ProgressBar.new()
+	_rpm_bar.min_value = 0.0
+	_rpm_bar.max_value = 4200.0
+	_rpm_bar.value = 850.0
+	_rpm_bar.show_percentage = false
+	_rpm_bar.custom_minimum_size = Vector2(0.0, 10.0)
+	var bar_bg := StyleBoxFlat.new()
+	bar_bg.bg_color = Color(0.10, 0.14, 0.17, 0.95)
+	bar_bg.set_corner_radius_all(5)
+	_rpm_fill = StyleBoxFlat.new()
+	_rpm_fill.bg_color = UiTheme.COLOR_ACCENT
+	_rpm_fill.set_corner_radius_all(5)
+	_rpm_bar.add_theme_stylebox_override("background", bar_bg)
+	_rpm_bar.add_theme_stylebox_override("fill", _rpm_fill)
+	column.add_child(_rpm_bar)
 
-	var column := VBoxContainer.new()
-	margin.add_child(column)
+	_transfer_label = UiTheme.make_label(column, "LOAD +0.00 → NEUTRAL  •  TRACTION 0.00  •  SLIP 0.00", 14, UiTheme.COLOR_WARN)
 
-	var title := Label.new()
-	title.text = "VEHICLE PHYSICS LAB"
-	title.add_theme_font_size_override("font_size", 24)
-	title.add_theme_color_override("font_color", Color(0.42, 0.88, 1.0))
-	column.add_child(title)
-
-	_status_label = Label.new()
-	_status_label.text = "000 km/h  •  GEAR N  •  850 RPM"
-	_status_label.add_theme_font_size_override("font_size", 16)
-	column.add_child(_status_label)
-
-	_transfer_label = Label.new()
-	_transfer_label.text = "LOAD +0.00 → NEUTRAL  •  TRACTION 0.00  •  SLIP 0.00"
-	_transfer_label.add_theme_font_size_override("font_size", 14)
-	_transfer_label.add_theme_color_override("font_color", Color(0.92, 0.82, 0.42))
-	column.add_child(_transfer_label)
-
+	UiTheme.separator(column)
 	for wheel_name in WHEEL_NAMES:
-		var wheel_label := Label.new()
-		wheel_label.text = "%s  AIRBORNE  GRIP 0.00  SLIP 0.00" % wheel_name
-		wheel_label.add_theme_font_size_override("font_size", 13)
-		column.add_child(wheel_label)
+		var wheel_label := UiTheme.make_label(column, "%s  AIRBORNE  GRIP 0.00  SLIP 0.00" % wheel_name, 13, UiTheme.COLOR_WARN)
 		_wheel_labels.append(wheel_label)
 
-	var help := Label.new()
-	help.text = "WASD/Arrows: Drive  •  Space: Handbrake  •  R: Reset\nX: Drive  •  L: Diff  •  T: TC  •  B: ABS  •  G: Manual  •  Q/Z: Shift"
-	help.add_theme_font_size_override("font_size", 12)
-	help.add_theme_color_override("font_color", Color(0.72, 0.76, 0.78))
-	column.add_child(help)
+	UiTheme.separator(column)
+	UiTheme.make_label(column, "WASD/Oklar: Sürüş  •  Space: El freni  •  R: Sıfırla\nX: Sürüş modu  •  L: Diferansiyel  •  T: Çekiş  •  B: ABS  •  G: Manuel  •  Q/Z: Vites", 11, UiTheme.COLOR_MUTED)

@@ -1,7 +1,7 @@
 extends Camera3D
 
-const BASE_DISTANCE := 7.4
-const BASE_HEIGHT := 3.05
+const BASE_DISTANCE := 8.4
+const BASE_HEIGHT := 2.35
 const SPEED_DISTANCE_GAIN := 0.018
 const SPEED_FOV_GAIN := 0.035
 
@@ -44,5 +44,8 @@ func _process(delta: float) -> void:
 	).rotated(Vector3.UP, yaw)
 	var desired_position := _target.global_position + offset
 	global_position = global_position.lerp(desired_position, clampf(delta * 5.5, 0.0, 1.0))
-	look_at(_target.global_position + Vector3.UP * 0.72, Vector3.UP)
+	var horizontal_velocity := _target.linear_velocity
+	horizontal_velocity.y = 0.0
+	var look_target := _target.global_position + Vector3.UP * 1.05 + horizontal_velocity.limit_length(12.0) * 0.12
+	look_at(look_target, Vector3.UP)
 	fov = lerpf(fov, 68.0 + minf(speed * SPEED_FOV_GAIN, 5.0), clampf(delta * 3.0, 0.0, 1.0))
