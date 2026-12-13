@@ -143,10 +143,14 @@ func get_exit_position(door_name: String, vehicle_transform: Transform3D) -> Vec
 	if not _doors.has(door_name):
 		return vehicle_transform.origin + Vector3(-2.0, 0.15, -1.85)
 	var door: Dictionary = _doors[door_name]
-	var pivot := door["pivot"] as Node3D
 	var definition: Dictionary = door["definition"]
+	# Definitions store Blender-axis values (front = -Y). The vehicle body uses
+	# front = +Z and left = -X, so both horizontal axes flip here: the exit
+	# point lands just outside the door's own side, beside its centre.
+	if str(definition.get("hinge_axis", "")) == "x":
+		return vehicle_transform * Vector3(0.0, 0.15, -float(definition["center_z"]) - 0.85)
 	var side := float(definition["side"])
-	var local_exit := Vector3(side * 2.05, 0.15, float(definition["hinge_z"]) + 0.5)
+	var local_exit := Vector3(-side * 2.05, 0.15, -float(definition["center_z"]))
 	return vehicle_transform * local_exit
 
 func find_nearest_door(world_position: Vector3, max_distance := 2.8) -> Dictionary:
@@ -157,12 +161,14 @@ func find_nearest_door(world_position: Vector3, max_distance := 2.8) -> Dictiona
 		var pivot := door["pivot"] as Node3D
 		var definition: Dictionary = door["definition"]
 		var side := float(definition["side"])
-		var center := pivot.global_position + pivot.global_basis.z * 0.25
-		var interaction_point := center + Vector3(side * 0.75, 0.0, 0.0)
+		var door_node := _find_node(_body_root, door_name)
+		var center := door_node.global_position if door_node != null else pivot.global_position
+		var outward := center - _body_root.global_position
+		outward.y = 0.0
+		outward = outward.normalized()
+		var interaction_point := center + outward * 0.85
 		if str(definition.get("hinge_axis", "")) == "x":
-			var to_pivot := pivot.global_position - _body_root.global_position
-			to_pivot.y = 0.0
-			interaction_point = pivot.global_position + to_pivot.normalized() * 0.9 + Vector3(0.0, -1.7, 0.0)
+			interaction_point.y = _body_root.global_position.y + 1.35
 		var distance := world_position.distance_to(interaction_point)
 		if distance < nearest_distance:
 			nearest_distance = distance

@@ -81,8 +81,8 @@ if ARGS.mode == "clay":
     SIDEWALL_MAT = material("ClaySidewall", (0.13, 0.135, 0.14), roughness=0.88)
     RIM_MAT = material("ClayRim", (0.40, 0.42, 0.43), metallic=0.35, roughness=0.48)
 else:
-    BODY_MAT = material("BodyPaint", (0.055, 0.060, 0.068), metallic=0.65, roughness=0.42)
-    ARMOR_MAT = material("ArmorPanel", (0.090, 0.095, 0.105), metallic=0.55, roughness=0.50)
+    BODY_MAT = material("BodyPaint", (0.085, 0.090, 0.100), metallic=0.50, roughness=0.38)
+    ARMOR_MAT = material("ArmorPanel", (0.130, 0.135, 0.145), metallic=0.45, roughness=0.46)
     DARK_MAT = material("RawMetal", (0.055, 0.065, 0.068), metallic=0.55, roughness=0.60)
     GLASS_MAT = material("SmokedGlass", (0.015, 0.045, 0.060), roughness=0.08, alpha=0.72, transmission=0.0)
     CHROME_MAT = material("GalvanizedMetal", (0.25, 0.29, 0.31), metallic=0.9, roughness=0.38)
@@ -405,6 +405,7 @@ def build_body(high=True):
             if not is_fixed:
                 box(f"Door_{index}_{suffix}_Inset", (side * 0.068, 0.0, -0.08), (0.03, (y1-y0)*0.72, 0.40), ARMOR_MAT, 0.012, col, door)
                 box(f"Door_{index}_{suffix}_Crease", (side * 0.070, 0.0, 0.20), (0.02, (y1-y0)*0.88, 0.045), CHROME_MAT, 0.006, col, door)
+                box(f"Door_{index}_{suffix}_Beltline", (side * 0.055, 0.0, 0.39), (0.025, (y1-y0)*0.90, 0.04), CHROME_MAT, 0.006, col, door)
                 box(f"Door_{index}_{suffix}_InnerTrim", (-side * 0.068, 0.0, -0.08), (0.025, (y1-y0)*0.80, 0.55), DARK_MAT, 0.012, col, door)
                 box(f"Door_{index}_{suffix}_Sill", (0.0, 0.0, bottom - 1.45), (0.16, (y1-y0)*0.92, 0.07), DARK_MAT, 0.018, col, door)
             frame_height = 0.74
@@ -428,7 +429,8 @@ def build_body(high=True):
         for y in (-0.70, 0.85):
             box(f"StepBracket_{side}_{y}", (side * 1.17, y, 0.43), (0.20, 0.14, 0.36), DARK_MAT, 0.015, col, root)
         box(f"MirrorArm_{side}", (side * 1.36, -1.58, 2.17), (0.44, 0.10, 0.10), DARK_MAT, 0.012, col, root)
-        box(f"Mirror_{side}", (side * 1.56, -1.56, 2.19), (0.18, 0.22, 0.34), ARMOR_MAT, 0.035, col, root)
+        box(f"Mirror_{side}", (side * 1.56, -1.56, 2.19), (0.18, 0.22, 0.34), DARK_MAT, 0.035, col, root)
+        box(f"MirrorGlass_{side}", (side * 1.56, -1.435, 2.19), (0.14, 0.02, 0.27), CHROME_MAT, 0.008, col, root)
 
     # Solid side quarters cover the wheel wells; boolean-cut openings remove
     # the tyre volume without producing fragile, self-intersecting profiles.
@@ -481,7 +483,7 @@ def build_front(col, root, high):
     for z in (1.10, 1.35, 1.60, 1.80):
         box(f"GrilleH_{z}", (0, -2.90, z), (1.42, 0.08, 0.07), CHROME_MAT, 0.008, col, root)
     for side in (-1, 1):
-        box(f"HeadlightHousing_{side}", (side * 0.93, -2.84, 1.54), (0.40, 0.14, 0.76), DARK_MAT, 0.018, col, root)
+        box(f"HeadlightHousing_{side}", (side * 0.93, -2.84, 1.54), (0.40, 0.14, 0.76), CHROME_MAT, 0.018, col, root)
         box(f"HeadlightLens_{side}", (side * 0.93, -2.93, 1.56), (0.27, 0.035, 0.58), LIGHT_MAT, 0.012, col, root)
         box(f"TurnSignal_{side}", (side * 0.93, -2.94, 1.17), (0.29, 0.035, 0.11), AMBER_MAT, 0.008, col, root)
     box("WinchMount", (0, -3.21, 1.07), (0.68, 0.16, 0.22), CHROME_MAT, 0.02, col, root)
@@ -525,8 +527,8 @@ def build_roof_rig(col, root, high):
     for x in (-0.68, 0.0, 0.68):
         cylinder(f"SpotlightHousing_{x}", (x, -1.30, 3.12), 0.16, 0.20, DARK_MAT, (math.pi / 2, 0, 0), 14, col, root)
         cylinder(f"SpotlightLens_{x}", (x, -1.42, 3.12), 0.12, 0.03, LIGHT_MAT, (math.pi / 2, 0, 0), 14, col, root)
-    box("BeaconBase", (0.68, 1.52, 3.07), (0.42, 0.28, 0.10), DARK_MAT, 0.015, col, root)
-    box("Beacon", (0.68, 1.52, 3.23), (0.26, 0.18, 0.24), AMBER_MAT, 0.035, col, root)
+    box("BeaconBase", (0.68, 1.52, 3.07), (0.34, 0.24, 0.08), DARK_MAT, 0.015, col, root)
+    box("Beacon", (0.68, 1.52, 3.20), (0.20, 0.15, 0.18), AMBER_MAT, 0.035, col, root)
     for foot_x in (-0.91, 0.91):
         for foot_y in (-1.20, 2.00):
             box(f"RoofRailFoot_{foot_x}_{foot_y}", (foot_x, foot_y, 2.90), (0.16, 0.16, 0.12), DARK_MAT, 0.015, col, root)
