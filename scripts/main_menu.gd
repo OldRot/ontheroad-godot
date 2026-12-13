@@ -2,8 +2,14 @@ extends Node3D
 
 const LAB_SCENE := "res://scenes/vehicle_lab.tscn"
 const WORLD_SCENE := "res://main.tscn"
-const LAB_THUMB := "res://docs/lab-thumb.jpg"
-const WORLD_THUMB := "res://docs/world-thumb.jpg"
+
+const MENU_DESCRIPTIONS := {
+	"lab": "Fizik testi • telemetri • kontrollü parkur",
+	"world": "Serbest keşif • dinamik hava • 4 km dünya",
+	"help": "Kontroller ve oynanış bilgisi",
+	"settings": "Ses ve kamera ayarları",
+	"quit": "Oyundan çık",
+}
 
 var _dim: ColorRect
 var _help_panel: PanelContainer
@@ -13,7 +19,8 @@ var _camera_slider: HSlider
 var _volume_value: Label
 var _camera_value: Label
 var _first_button: Button
-var _focus_marker: Label
+var _selection_bar: ColorRect
+var _description_label: Label
 var _focused_button: Button
 var _time := 0.0
 
@@ -26,14 +33,16 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	if _focus_marker == null:
+	if _selection_bar == null:
 		return
 	if _focused_button != null and is_instance_valid(_focused_button) and _focused_button.visible:
 		var rect := _focused_button.get_global_rect()
-		_focus_marker.visible = true
-		_focus_marker.position = rect.position + Vector2(-30.0, rect.size.y * 0.5 - 13.0 + sin(_time * 5.0) * 3.0)
+		_selection_bar.visible = true
+		var target_y := rect.position.y
+		_selection_bar.position.x = rect.position.x - 14.0
+		_selection_bar.position.y = lerpf(_selection_bar.position.y, target_y, clampf(delta * 18.0, 0.0, 1.0))
 	else:
-		_focus_marker.visible = false
+		_selection_bar.visible = false
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
@@ -56,56 +65,56 @@ func _build_ui() -> void:
 	_dim.visible = false
 	layer.add_child(_dim)
 
-	# Başlık bloğu (sol üst)
+	# Logo bloğu (sol üst)
 	var title_column := VBoxContainer.new()
-	title_column.position = Vector2(64.0, 54.0)
-	title_column.add_theme_constant_override("separation", 6)
+	title_column.position = Vector2(56.0, 56.0)
+	title_column.add_theme_constant_override("separation", 4)
 	layer.add_child(title_column)
-	var title := UiTheme.make_label(title_column, "OT", 76, UiTheme.COLOR_TEXT)
-	title.add_theme_constant_override("outline_size", 10)
+	var title := UiTheme.make_label(title_column, "OT", 88, UiTheme.COLOR_TEXT)
+	title.add_theme_constant_override("outline_size", 12)
 	title.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.35))
 	var subtitle := UiTheme.make_label(title_column, "O F F - R O A D   P R O T O T İ P E", 15, UiTheme.COLOR_ACCENT)
 	subtitle.add_theme_constant_override("outline_size", 6)
 	subtitle.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.45))
 	var accent_line := HSeparator.new()
 	var line_style := StyleBoxLine.new()
-	line_style.color = UiTheme.COLOR_ACCENT
-	line_style.thickness = 3
+	line_style.color = Color(1.0, 0.55, 0.15)
+	line_style.thickness = 4
 	accent_line.add_theme_stylebox_override("separator", line_style)
-	accent_line.custom_minimum_size = Vector2(120.0, 0.0)
+	accent_line.custom_minimum_size = Vector2(150.0, 0.0)
 	accent_line.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	title_column.add_child(accent_line)
 
-	# Yardımcı tuşlar (sağ üst)
-	var utility := VBoxContainer.new()
-	utility.position = Vector2(1046.0, 48.0)
-	utility.add_theme_constant_override("separation", 8)
-	layer.add_child(utility)
-	_make_small_button(utility, "NASIL OYNANIR", "help")
-	_make_small_button(utility, "AYARLAR", "settings")
-	_make_small_button(utility, "ÇIKIŞ", "quit")
+	# Ana menü listesi (sol orta, metin satırları + seçim barı)
+	var menu := VBoxContainer.new()
+	menu.position = Vector2(64.0, 322.0)
+	menu.add_theme_constant_override("separation", 4)
+	layer.add_child(menu)
+	_first_button = _make_menu_item(menu, "LABORATUVAR", "lab")
+	_make_menu_item(menu, "AÇIK DÜNYA", "world")
+	_make_menu_item(menu, "NASIL OYNANIR", "help")
+	_make_menu_item(menu, "AYARLAR", "settings")
+	_make_menu_item(menu, "ÇIKIŞ", "quit")
 
-	# Harita seçimi kartları (alt orta)
-	var section := UiTheme.make_label(layer, "H A R İ T A   S E Ç", 13, UiTheme.COLOR_MUTED)
-	section.position = Vector2(268.0, 396.0)
-	var cards := HBoxContainer.new()
-	cards.position = Vector2(268.0, 428.0)
-	cards.add_theme_constant_override("separation", 24)
-	layer.add_child(cards)
-	_first_button = _make_map_card(cards, "LABORATUVAR", "Fizik testi • telemetri • kontrollü parkur", LAB_THUMB, "lab")
-	_make_map_card(cards, "AÇIK DÜNYA", "Serbest keşif • dinamik hava • 4 km dünya", WORLD_THUMB, "world")
+	_selection_bar = ColorRect.new()
+	_selection_bar.name = "SelectionBar"
+	_selection_bar.color = Color(1.0, 0.55, 0.15)
+	_selection_bar.size = Vector2(5.0, 46.0)
+	_selection_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_selection_bar.visible = false
+	layer.add_child(_selection_bar)
 
-	_focus_marker = UiTheme.make_label(layer, ">", 24, UiTheme.COLOR_ACCENT)
-	_focus_marker.add_theme_constant_override("outline_size", 6)
-	_focus_marker.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.5))
-	_focus_marker.visible = false
+	_description_label = UiTheme.make_label(layer, "", 13, Color(0.85, 0.87, 0.90, 0.8))
+	_description_label.position = Vector2(64.0, 592.0)
+	_description_label.add_theme_constant_override("outline_size", 5)
+	_description_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.5))
 
 	var version := UiTheme.make_label(layer, "", 11, UiTheme.COLOR_MUTED)
 	version.text = "v0.1 PROTOTİP  •  GODOT 4.7"
 	version.position = Vector2(64.0, 682.0)
 
 	var hint := Label.new()
-	hint.text = "DİNAMİK HAVA  •  KEŞİF  •  4×4 SÜRÜŞ FİZİĞİ"
+	hint.text = "ENTER  SEÇ   •   OK TUŞLARI  GEZİN"
 	hint.position = Vector2(780.0, 682.0)
 	hint.size = Vector2(436.0, 18.0)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -114,6 +123,41 @@ func _build_ui() -> void:
 	layer.add_child(hint)
 
 	_build_overlays(layer)
+	_animate_menu_entry(menu)
+
+func _animate_menu_entry(menu: VBoxContainer) -> void:
+	var delay := 0.0
+	for child in menu.get_children():
+		if child is Button:
+			child.modulate.a = 0.0
+			var tween := create_tween()
+			tween.tween_property(child, "modulate:a", 1.0, 0.35).set_delay(delay)
+			delay += 0.07
+
+func _make_menu_item(parent: Container, text: String, action: String) -> Button:
+	var button := _make_button(parent, text, action)
+	button.custom_minimum_size = Vector2(340.0, 46.0)
+	button.add_theme_font_size_override("font_size", 23)
+	button.add_theme_color_override("font_color", Color(0.85, 0.87, 0.90, 0.72))
+	button.add_theme_color_override("font_hover_color", Color.WHITE)
+	button.add_theme_color_override("font_focus_color", Color.WHITE)
+	button.add_theme_stylebox_override("normal", _text_row_style(Color(0.0, 0.0, 0.0, 0.0), Color(0.0, 0.0, 0.0, 0.0)))
+	button.add_theme_stylebox_override("hover", _text_row_style(Color(0.04, 0.06, 0.09, 0.45), Color(1.0, 0.55, 0.15, 0.8)))
+	button.add_theme_stylebox_override("focus", _text_row_style(Color(0.04, 0.06, 0.09, 0.62), Color(0.0, 0.0, 0.0, 0.0)))
+	button.add_theme_stylebox_override("pressed", _text_row_style(Color(0.10, 0.24, 0.30, 0.9), Color(1.0, 0.55, 0.15)))
+	button.set_meta("description", str(MENU_DESCRIPTIONS.get(action, "")))
+	return button
+
+func _text_row_style(background: Color, border: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = background
+	style.border_color = border
+	style.set_border_width_all(1)
+	style.border_width_left = 5
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 18.0
+	style.content_margin_right = 8.0
+	return style
 
 func _make_button(parent: Container, text: String, action: String) -> Button:
 	var button := Button.new()
@@ -134,45 +178,6 @@ func _make_button(parent: Container, text: String, action: String) -> Button:
 	parent.add_child(button)
 	return button
 
-func _make_small_button(parent: Container, text: String, action: String) -> Button:
-	var button := _make_button(parent, text, action)
-	button.custom_minimum_size = Vector2(170.0, 40.0)
-	button.add_theme_font_size_override("font_size", 14)
-	return button
-
-func _make_map_card(parent: Container, title_text: String, description: String, image_path: String, action: String) -> Button:
-	var button := Button.new()
-	button.custom_minimum_size = Vector2(360.0, 190.0)
-	button.add_theme_stylebox_override("normal", _button_style(Color(0.04, 0.07, 0.09, 0.72), Color(UiTheme.COLOR_BORDER, 0.55)))
-	button.add_theme_stylebox_override("hover", _button_style(Color(0.08, 0.16, 0.20, 0.88), UiTheme.COLOR_ACCENT))
-	button.add_theme_stylebox_override("pressed", _button_style(Color(0.10, 0.24, 0.30, 0.95), UiTheme.COLOR_ACCENT))
-	button.add_theme_stylebox_override("focus", _button_style(Color(0.0, 0.0, 0.0, 0.0), UiTheme.COLOR_ACCENT))
-	var thumb := TextureRect.new()
-	thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	thumb.stretch_mode = TextureRect.STRETCH_SCALE
-	thumb.custom_minimum_size = Vector2(348.0, 104.0)
-	thumb.texture = load(image_path)
-	thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(thumb)
-	thumb.position = Vector2(6.0, 6.0)
-	thumb.size = Vector2(348.0, 104.0)
-	var card_title := UiTheme.make_label(button, title_text, 22, UiTheme.COLOR_TEXT)
-	card_title.position = Vector2(18.0, 120.0)
-	card_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var card_desc := UiTheme.make_label(button, description, 12, UiTheme.COLOR_MUTED)
-	card_desc.position = Vector2(18.0, 152.0)
-	card_desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var card_action := UiTheme.make_label(button, "SEÇ >", 13, UiTheme.COLOR_ACCENT)
-	card_action.position = Vector2(252.0, 156.0)
-	card_action.size = Vector2(90.0, 20.0)
-	card_action.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	card_action.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.pressed.connect(Callable(self, "_on_menu_action").bind(action))
-	button.focus_entered.connect(_on_button_focused.bind(button))
-	button.mouse_entered.connect(button.grab_focus)
-	parent.add_child(button)
-	return button
-
 func _button_style(background: Color, border: Color) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = background
@@ -186,6 +191,8 @@ func _button_style(background: Color, border: Color) -> StyleBoxFlat:
 
 func _on_button_focused(button: Button) -> void:
 	_focused_button = button
+	if _description_label != null:
+		_description_label.text = str(button.get_meta("description", "")) if button.has_meta("description") else ""
 
 func _on_menu_action(action: String) -> void:
 	match action:
