@@ -71,6 +71,17 @@ Komut satırından (headless) smoke test:
 & "Godot_v4.7.2-stable_win64_console.exe" --headless --path . --quit-after 600
 ```
 
+## Dışa aktarma (Export)
+
+`export_presets.cfg` Windows Desktop ve Android preset'lerini içerir; test/araç script'leri pakete dahil edilmez.
+
+```powershell
+# Windows (şablonlar kuruluysa)
+& "Godot_v4.7.2-stable_win64_console.exe" --headless --path . --export-release "Windows Desktop" "build/windows/OT.exe"
+```
+
+Doğrulanmış Windows çıktısı: `OT.exe` (~104 MB) + `OT.pck` (~2,1 MB). Android preset'i arm64 hedefler; APK derlemesi ayrıca Gradle gerektirir (ilk kurulumda iner).
+
 ## Testler
 
 Üç bağımsız headless koşucu, toplam **316 assertion** (exit code 0):
@@ -124,7 +135,7 @@ Araç, Blender 5.3 üzerinde prosedürel olarak üretilir (kaynak: `tools/source
 
 - [ ] Oyuncu playtest'i ile keep/kill/retune kararı (`BRIEF.md`)
 - [ ] Kokpit iç mekân detayları (gösterge paneli, iç ayna yansıması)
-- [ ] Android export preset'i ve mobil dokunmatik kontroller
+- [x] Export preset'leri (Windows doğrulandı, Android hazır) ve mobil dokunmatik kontroller
 - [ ] Açık dünyaya ek içerik (rotalar, hava çeşitliliği)
 
 ## Lisans

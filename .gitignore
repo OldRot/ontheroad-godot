@@ -1,6 +1,9 @@
 # Godot generated data
 .godot/
 
+# Export builds
+build/
+
 # Local logs and captures
 *.log
 
