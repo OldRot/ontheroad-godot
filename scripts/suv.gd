@@ -328,7 +328,9 @@ func _process(_delta: float) -> void:
 		_steering_spinner.rotation.z = -steering * 2.4
 	_update_gauges()
 	if _fp_camera != null:
-		_fp_camera.rotation = Vector3(clampf(_camera_pitch * 0.7 + 0.08, -0.30, 0.45), PI - _camera_yaw, 0.0)
+		# Inverted vs chase orbit on purpose: mouse right/up must look right/up
+		# from the driver's seat (the shared vars use chase-orbit signs).
+		_fp_camera.rotation = Vector3(-clampf(_camera_pitch * 0.7 + 0.08, -0.30, 0.45), PI + _camera_yaw, 0.0)
 
 func _build_cockpit() -> void:
 	var glb_wheel := _visual.find_child("SteeringWheel", true, false) as Node3D
