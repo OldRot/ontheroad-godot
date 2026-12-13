@@ -2,10 +2,10 @@ class_name VehicleDoors
 extends Node3D
 
 const DOOR_DEFINITIONS := [
-	{"name": "Door_1_L", "label": "LEFT FRONT", "hinge_z": -1.55, "center_z": -1.165, "side": 1.0, "window": "FrontWindow_L"},
-	{"name": "Door_1_R", "label": "RIGHT FRONT", "hinge_z": -1.55, "center_z": -1.165, "side": -1.0, "window": "FrontWindow_R"},
-	{"name": "Door_2_L", "label": "LEFT REAR", "hinge_z": -0.74, "center_z": -0.26, "side": 1.0, "window": "RearWindow_L"},
-	{"name": "Door_2_R", "label": "RIGHT REAR", "hinge_z": -0.74, "center_z": -0.26, "side": -1.0, "window": "RearWindow_R"},
+	{"name": "Door_1_L", "label": "LEFT FRONT", "hinge_z": -1.55, "center_z": -1.05, "side": 1.0, "window": "FrontWindow_L"},
+	{"name": "Door_1_R", "label": "RIGHT FRONT", "hinge_z": -1.55, "center_z": -1.05, "side": -1.0, "window": "FrontWindow_R"},
+	{"name": "Door_2_L", "label": "LEFT REAR", "hinge_z": -0.50, "center_z": 0.025, "side": 1.0, "window": "RearWindow_L"},
+	{"name": "Door_2_R", "label": "RIGHT REAR", "hinge_z": -0.50, "center_z": 0.025, "side": -1.0, "window": "RearWindow_R"},
 	{"name": "Door_4", "label": "TAILGATE", "hinge_z": 3.175, "hinge_top": 2.53, "hinge_axis": "x", "side": 1.0, "window": "TailgateWindow"},
 ]
 const OPEN_ANGLE := deg_to_rad(62.0)

@@ -376,7 +376,7 @@ def build_body(high=True):
     box("RoofCrown", (0, 0.50, 2.845), (1.74, 3.46, 0.07), BODY_MAT, 0.03, col, root)
     for side in (-1, 1):
         box(f"CantRail_{side}", (side * 1.15, 0.46, 2.52), (0.12, 4.00, 0.20), BODY_MAT, 0.025, col, root)
-        for y in (-1.72, -0.76, 0.26, 1.30):
+        for y in (-1.72, -0.52, 0.58, 1.95):
             box(f"CabinPillar_{side}_{y}", (side * 1.15, y, 1.92), (0.11, 0.09, 1.72), BODY_MAT, 0.018, col, root)
     box("WindshieldHeader", (0, -1.48, 2.56), (2.32, 0.18, 0.18), BODY_MAT, 0.03, col, root)
     box("Cowl", (0, -1.55, 1.80), (2.18, 0.18, 0.50), BODY_MAT, 0.035, col, root)
@@ -388,39 +388,42 @@ def build_body(high=True):
     windshield = box("Windshield", (0, -1.52, 2.12), (1.98, 0.06, 1.02), GLASS_MAT, 0.01, col, root)
     windshield.rotation_euler.x = math.radians(-18)
 
-    # Two passenger doors, a solid cargo side section and an upper cargo hatch
-    # per side. Their profiles are cut around the actual wheel-arch envelope.
+    # Two passenger doors per side (long front, shorter rear) plus a FIXED rear
+    # quarter panel with its own window. The fixed panel carries no handle,
+    # seals or hinges, so the side reads as a two-door wagon, not three doors.
     door_layout = [
-        (1, -1.55, -0.78, -1.165, 1.03, 1.86, None),
-        (2, -0.74, 0.22, -0.26, 1.03, 1.86, None),
-        (3, 0.26, 1.30, 0.78, 1.03, 1.86, None),
+        (1, -1.55, -0.55, -1.05, 1.03, 1.86, None),
+        (2, -0.50, 0.55, 0.025, 1.03, 1.86, None),
+        (3, 0.62, 2.28, 1.45, 1.03, 1.86, None),
     ]
     for side in (-1, 1):
         suffix = "L" if side < 0 else "R"
         for index, y0, y1, center_y, bottom, top, axle_y in door_layout:
+            is_fixed = index == 3
             profile = door_profile(y0, y1, bottom, top, axle_y, 0.90)
-            door = panel_yz(f"Door_{index}_{suffix}", side * 1.205, 0.12, profile, ARMOR_MAT, col, root, 0.014)
-            box(f"Door_{index}_{suffix}_Inset", (side * 0.068, 0.0, -0.08), (0.03, (y1-y0)*0.72, 0.40), BODY_MAT, 0.012, col, door)
-            box(f"Door_{index}_{suffix}_Crease", (side * 0.070, 0.0, 0.20), (0.02, (y1-y0)*0.88, 0.045), CHROME_MAT, 0.006, col, door)
-            box(f"Door_{index}_{suffix}_InnerTrim", (-side * 0.068, 0.0, -0.08), (0.025, (y1-y0)*0.80, 0.55), DARK_MAT, 0.012, col, door)
-            box(f"Door_{index}_{suffix}_Sill", (0.0, 0.0, bottom - 1.45), (0.16, (y1-y0)*0.92, 0.07), DARK_MAT, 0.018, col, door)
-            if index in (1, 2, 3):
-                frame_height = 0.74
-                frame_center = 0.74
-                box(f"Door_{index}_{suffix}_WindowFrameTop", (0.0, 0.0, frame_center + frame_height * 0.5), (0.085, (y1-y0)*0.94, 0.065), DARK_MAT, 0.012, col, door)
-                for edge in (-1, 1):
-                    box(f"Door_{index}_{suffix}_WindowFrame_{edge}", (0.0, edge * (y1-y0) * 0.45, frame_center), (0.085, 0.065, frame_height), DARK_MAT, 0.012, col, door)
-                window_name = {1: "Front", 2: "Rear", 3: "Cargo"}[index]
-                box(f"{window_name}Window_{suffix}", (-side * 0.052, 0.0, frame_center), (0.04, (y1-y0)*0.86, frame_height*0.92), GLASS_MAT, 0.01, col, door)
-            box(f"Handle_{index}_{suffix}", (side * 1.29, center_y + 0.24, 1.68), (0.075, 0.26, 0.07), CHROME_MAT, 0.014, col, root)
-            for hinge_z in (1.28, 1.66):
-                box(f"Hinge_{index}_{suffix}_{hinge_z}", (side * 1.26, y0 + 0.03, hinge_z), (0.07, 0.09, 0.17), DARK_MAT, 0.010, col, root)
-            # Fixed rubber seals frame each aperture and remain on the body when
-            # the door opens, producing a real shut-line instead of a cut edge.
-            for edge_y in (y0, y1):
-                box(f"DoorSeal_{index}_{suffix}_{edge_y}", (side * 1.285, edge_y, (bottom + top) * 0.5), (0.035, 0.045, top - bottom), DARK_MAT, 0.008, col, root)
-            box(f"DoorSealTop_{index}_{suffix}", (side * 1.285, center_y, top), (0.035, y1 - y0, 0.045), DARK_MAT, 0.008, col, root)
-        box(f"RearQuarterGlass_{suffix}", (side * 1.15, 1.82, 2.22), (0.05, 0.92, 0.62), GLASS_MAT, 0.01, col, root)
+            door = panel_yz(f"Door_{index}_{suffix}", side * 1.205, 0.12, profile, BODY_MAT, col, root, 0.014)
+            if not is_fixed:
+                box(f"Door_{index}_{suffix}_Inset", (side * 0.068, 0.0, -0.08), (0.03, (y1-y0)*0.72, 0.40), ARMOR_MAT, 0.012, col, door)
+                box(f"Door_{index}_{suffix}_Crease", (side * 0.070, 0.0, 0.20), (0.02, (y1-y0)*0.88, 0.045), CHROME_MAT, 0.006, col, door)
+                box(f"Door_{index}_{suffix}_InnerTrim", (-side * 0.068, 0.0, -0.08), (0.025, (y1-y0)*0.80, 0.55), DARK_MAT, 0.012, col, door)
+                box(f"Door_{index}_{suffix}_Sill", (0.0, 0.0, bottom - 1.45), (0.16, (y1-y0)*0.92, 0.07), DARK_MAT, 0.018, col, door)
+            frame_height = 0.74
+            frame_center = 0.74
+            frame_mat = BODY_MAT if is_fixed else DARK_MAT
+            box(f"Door_{index}_{suffix}_WindowFrameTop", (0.0, 0.0, frame_center + frame_height * 0.5), (0.085, (y1-y0)*0.94, 0.065), frame_mat, 0.012, col, door)
+            for edge in (-1, 1):
+                box(f"Door_{index}_{suffix}_WindowFrame_{edge}", (0.0, edge * (y1-y0) * 0.45, frame_center), (0.085, 0.065, frame_height), frame_mat, 0.012, col, door)
+            window_name = {1: "Front", 2: "Rear", 3: "Cargo"}[index]
+            box(f"{window_name}Window_{suffix}", (-side * 0.052, 0.0, frame_center), (0.04, (y1-y0)*0.86, frame_height*0.92), GLASS_MAT, 0.01, col, door)
+            if not is_fixed:
+                box(f"Handle_{index}_{suffix}", (side * 1.29, center_y + 0.24, 1.68), (0.075, 0.26, 0.07), CHROME_MAT, 0.014, col, root)
+                for hinge_z in (1.28, 1.66):
+                    box(f"Hinge_{index}_{suffix}_{hinge_z}", (side * 1.26, y0 + 0.03, hinge_z), (0.07, 0.09, 0.17), DARK_MAT, 0.010, col, root)
+                # Fixed rubber seals frame each aperture and remain on the body when
+                # the door opens, producing a real shut-line instead of a cut edge.
+                for edge_y in (y0, y1):
+                    box(f"DoorSeal_{index}_{suffix}_{edge_y}", (side * 1.275, edge_y, (bottom + top) * 0.5), (0.03, 0.04, top - bottom), DARK_MAT, 0.008, col, root)
+                box(f"DoorSealTop_{index}_{suffix}", (side * 1.275, center_y, top), (0.03, y1 - y0, 0.04), DARK_MAT, 0.008, col, root)
         box(f"SideStep_{side}", (side * 1.29, 0.15, 0.47), (0.30, 3.38, 0.13), DARK_MAT, 0.025, col, root)
         for y in (-0.70, 0.85):
             box(f"StepBracket_{side}_{y}", (side * 1.17, y, 0.43), (0.20, 0.14, 0.36), DARK_MAT, 0.015, col, root)
@@ -449,7 +452,7 @@ def build_body(high=True):
 
     # Simple interior volumes remain visible through the openings and glass.
     for side in (-1, 1):
-        for row, y in enumerate((-0.92, 0.48)):
+        for row, y in enumerate((-0.95, 0.28)):
             box(f"SeatBase_{side}_{row}", (side * 0.55, y, 1.28), (0.60, 0.58, 0.18), SEAT_MAT, 0.06, col, root)
             box(f"SeatBack_{side}_{row}", (side * 0.55, y + 0.23, 1.65), (0.60, 0.18, 0.72), SEAT_MAT, 0.06, col, root)
             box(f"HeadRest_{side}_{row}", (side * 0.55, y + 0.25, 2.08), (0.38, 0.16, 0.22), SEAT_MAT, 0.045, col, root)
