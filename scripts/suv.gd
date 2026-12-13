@@ -460,8 +460,8 @@ func _build_cockpit() -> void:
 	column_mesh.bottom_radius = 0.045
 	column_mesh.height = 0.34
 	column.mesh = column_mesh
-	column.position = Vector3(-0.55, 0.54, 1.26)
-	column.rotation.x = PI * 0.5
+	column.position = Vector3(-0.55, 0.585, 1.31)
+	column.rotation.x = PI * 0.5 + 0.37
 	column.material_override = plastic
 	_visual.add_child(column)
 	for visor_x in [-0.55, 0.55]:
@@ -562,7 +562,7 @@ func _build_cockpit() -> void:
 		spot.visible = false
 		_visual.add_child(spot)
 		_headlight_spots.append(spot)
-	for stalk_spec in [[Vector3(-0.71, 0.60, 1.13), 0.35, Vector3(-0.80, 0.63, 1.13)], [Vector3(-0.39, 0.57, 1.13), -0.25, Vector3(-0.30, 0.55, 1.13)]]:
+	for stalk_spec in [[Vector3(-0.71, 0.60, 1.16), 0.35, Vector3(-0.80, 0.63, 1.16)], [Vector3(-0.39, 0.57, 1.16), -0.25, Vector3(-0.30, 0.55, 1.16)]]:
 		var stalk := MeshInstance3D.new()
 		var stalk_box := BoxMesh.new()
 		stalk_box.size = Vector3(0.16, 0.02, 0.02)
@@ -629,7 +629,7 @@ func _build_gauge_cluster(plastic: Material, chrome: Material) -> void:
 	amber_mat.emission_energy_multiplier = 0.5
 	var cluster := Node3D.new()
 	cluster.name = "GaugeCluster"
-	cluster.position = Vector3(-0.55, 0.74, 1.22)
+	cluster.position = Vector3(-0.55, 0.80, 1.34)
 	cluster.rotation.x = 0.42
 	_visual.add_child(cluster)
 	var panel := MeshInstance3D.new()
