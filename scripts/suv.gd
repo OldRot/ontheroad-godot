@@ -346,7 +346,7 @@ func _build_cockpit() -> void:
 	var pivot := Node3D.new()
 	pivot.name = "SteeringPivot"
 	pivot.position = Vector3(-0.55, 0.78, 1.22)
-	pivot.rotation.x = -0.85
+	pivot.rotation.x = 0.85
 	_visual.add_child(pivot)
 	_steering_spinner = Node3D.new()
 	_steering_spinner.name = "SteeringSpinner"
@@ -462,8 +462,8 @@ func _build_cockpit() -> void:
 	column_mesh.bottom_radius = 0.045
 	column_mesh.height = 0.34
 	column.mesh = column_mesh
-	column.position = Vector3(-0.55, 0.68, 1.32)
-	column.rotation.x = PI * 0.5 + 0.72
+	column.position = Vector3(-0.55, 0.665, 1.31)
+	column.rotation.x = PI * 0.5 + 0.90
 	column.material_override = plastic
 	_visual.add_child(column)
 	for visor_x in [-0.55, 0.55]:
