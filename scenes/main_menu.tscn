@@ -9,7 +9,7 @@ sky_horizon_color = Color(0.96, 0.68, 0.42, 1)
 sky_curve = 0.22
 ground_bottom_color = Color(0.10, 0.09, 0.08, 1)
 ground_horizon_color = Color(0.55, 0.42, 0.32, 1)
-sun_angle_max = 18.0
+sun_angle_max = 7.0
 sun_curve = 0.06
 
 [sub_resource type="Sky" id="Sky_menu"]

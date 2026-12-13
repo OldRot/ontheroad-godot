@@ -6,12 +6,10 @@ const DOOR_DEFINITIONS := [
 	{"name": "Door_1_R", "label": "RIGHT FRONT", "hinge_z": -1.55, "center_z": -1.165, "side": -1.0, "window": "FrontWindow_R"},
 	{"name": "Door_2_L", "label": "LEFT REAR", "hinge_z": -0.74, "center_z": -0.26, "side": 1.0, "window": "RearWindow_L"},
 	{"name": "Door_2_R", "label": "RIGHT REAR", "hinge_z": -0.74, "center_z": -0.26, "side": -1.0, "window": "RearWindow_R"},
-	{"name": "Door_3_L", "label": "LEFT CARGO", "hinge_z": 0.26, "center_z": 0.76, "side": 1.0, "window": ""},
-	{"name": "Door_3_R", "label": "RIGHT CARGO", "hinge_z": 0.26, "center_z": 0.76, "side": -1.0, "window": ""},
-	{"name": "Door_4_L", "label": "LEFT TAILGATE", "hinge_z": 3.175, "center_z": 3.175, "hinge_x": -0.92, "side": 1.0, "window": ""},
-	{"name": "Door_4_R", "label": "RIGHT TAILGATE", "hinge_z": 3.175, "center_z": 3.175, "hinge_x": 0.92, "side": -1.0, "window": ""},
+	{"name": "Door_4", "label": "TAILGATE", "hinge_z": 3.175, "hinge_top": 2.53, "hinge_axis": "x", "side": 1.0, "window": "TailgateWindow"},
 ]
 const OPEN_ANGLE := deg_to_rad(62.0)
+const TAILGATE_OPEN_ANGLE := deg_to_rad(48.0)
 const ANIMATION_SPEED := 7.5
 
 var _doors: Dictionary = {}
@@ -36,8 +34,11 @@ func _build_door(definition: Dictionary) -> void:
 	hinge.name = "%sHinge" % door_name
 	# The imported glTF body root is rotated 180 degrees around Y. Convert the
 	# desired world-space side/hinge into the root's local coordinates here.
-	var hinge_x := float(definition.get("hinge_x", -1.225 * float(definition["side"])))
-	hinge.position = Vector3(hinge_x, 1.45, -float(definition["hinge_z"]))
+	if definition.has("hinge_top"):
+		hinge.position = Vector3(0.0, float(definition["hinge_top"]), -float(definition["hinge_z"]))
+	else:
+		var hinge_x := float(definition.get("hinge_x", -1.225 * float(definition["side"])))
+		hinge.position = Vector3(hinge_x, 1.45, -float(definition["hinge_z"]))
 	hinge.set_meta("front_hinge_z", float(definition["hinge_z"]))
 	_body_root.add_child(hinge)
 	var closed_transform := door_node.global_transform
@@ -68,6 +69,9 @@ func _process(delta: float) -> void:
 		var side := float(definition["side"])
 		# Side doors swing outboard around their vertical hinge. Split tailgates
 		# rotate the opposite way so their free edges move toward the rear.
+		if str(definition.get("hinge_axis", "")) == "x":
+			pivot.rotation.x = TAILGATE_OPEN_ANGLE * float(door["progress"])
+			continue
 		var direction := side
 		if definition.has("hinge_x"):
 			direction = -side
@@ -155,6 +159,10 @@ func find_nearest_door(world_position: Vector3, max_distance := 2.8) -> Dictiona
 		var side := float(definition["side"])
 		var center := pivot.global_position + pivot.global_basis.z * 0.25
 		var interaction_point := center + Vector3(side * 0.75, 0.0, 0.0)
+		if str(definition.get("hinge_axis", "")) == "x":
+			var to_pivot := pivot.global_position - _body_root.global_position
+			to_pivot.y = 0.0
+			interaction_point = pivot.global_position + to_pivot.normalized() * 0.9 + Vector3(0.0, -1.7, 0.0)
 		var distance := world_position.distance_to(interaction_point)
 		if distance < nearest_distance:
 			nearest_distance = distance

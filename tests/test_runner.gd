@@ -246,7 +246,7 @@ func _run_tests() -> void:
 	var vehicle_doors := vehicle.call("get_doors") as Node
 	_assert_true(vehicle_doors != null, "SUV exposes an interactive door system")
 	if vehicle_doors != null:
-		_assert_true(int(vehicle_doors.call("get_door_count")) == 8, "SUV has eight independently animated door panels")
+		_assert_true(int(vehicle_doors.call("get_door_count")) == 5, "SUV has five independently animated door panels")
 		_assert_true(bool(vehicle_doors.call("toggle_door", "Door_1_L")), "driver-side front door opens")
 		await create_timer(0.2).timeout
 		_assert_true(bool(vehicle_doors.call("close_door", "Door_1_L")), "driver-side front door closes")
@@ -262,24 +262,27 @@ func _run_tests() -> void:
 				break
 		_assert_true(str(front_door_snapshot.get("window", "")) == "FrontWindow_L", "front door owns the matching side window")
 		_assert_true(str(front_door_snapshot.get("pivot", "")) != "", "door snapshot exposes its hinge pivot")
-		for door_name in ["Door_1_L", "Door_1_R", "Door_2_L", "Door_2_R", "Door_3_L", "Door_3_R", "Door_4_L", "Door_4_R"]:
+		for door_name in ["Door_1_L", "Door_1_R", "Door_2_L", "Door_2_R", "Door_4"]:
 			_assert_true(bool(vehicle_doors.call("open_door", door_name)), "%s opens" % door_name)
 		await create_timer(0.6).timeout
-		_assert_true((vehicle_doors.call("get_open_door_names") as Array[String]).size() == 8, "all eight SUV door panels can animate open")
+		_assert_true((vehicle_doors.call("get_open_door_names") as Array[String]).size() == 5, "all five SUV door panels can animate open")
 		for open_snapshot in vehicle_doors.call("get_door_snapshot"):
 			var open_name := str(open_snapshot.get("name", ""))
 			var closed_position := closed_door_positions.get(open_name, Vector3.ZERO) as Vector3
 			var open_position := open_snapshot.get("door_position", Vector3.ZERO) as Vector3
 			var side := float(open_snapshot.get("side", 0.0))
-			if open_name.begins_with("Door_4_"):
-				# Split tailgates swing toward the rear of the vehicle, not outboard.
-				_assert_true(open_position.z < closed_position.z - 0.35, "%s opens toward the rear" % open_name)
+			if open_name == "Door_4":
+				# The single tailgate hinges at the top and swings up and rearward, carrying the spare tyre.
+				_assert_true(open_position.y > closed_position.y + 0.15 and (open_position - closed_position).length() > 0.3, "%s opens upward and rearward" % open_name)
 			else:
 				_assert_true((open_position.x - closed_position.x) * side > 0.20, "%s opens outboard" % open_name)
 			var window_name := str(open_snapshot.get("window", ""))
 			if not window_name.is_empty():
 				var window_position := open_snapshot.get("window_position", Vector3.ZERO) as Vector3
-				_assert_true((window_position.x - closed_position.x) * side > 0.15, "%s travels with its matching door" % window_name)
+				if open_name == "Door_4":
+					_assert_true(window_position.y > closed_position.y + 0.10, "%s travels with the tailgate" % window_name)
+				else:
+					_assert_true((window_position.x - closed_position.x) * side > 0.15, "%s travels with its matching door" % window_name)
 		vehicle_doors.call("close_all_doors")
 	var player := scene.get_node_or_null("Player") as CharacterBody3D
 	_assert_true(player != null, "player character exists")

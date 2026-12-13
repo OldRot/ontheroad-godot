@@ -75,6 +75,7 @@ if ARGS.mode == "clay":
     LIGHT_MAT = material("ClayLight", (0.88, 0.89, 0.72), roughness=0.4)
     AMBER_MAT = material("ClayAmber", (0.85, 0.18, 0.03), roughness=0.4)
     RED_MAT = material("ClayRed", (0.62, 0.03, 0.015), roughness=0.4)
+    SEAT_MAT = material("ClaySeat", (0.50, 0.36, 0.22), roughness=0.85)
     TIRE_MAT = material("ClayTire", (0.10, 0.105, 0.11), roughness=0.85)
     TREAD_MAT = material("ClayTread", (0.075, 0.08, 0.085), roughness=0.9)
     SIDEWALL_MAT = material("ClaySidewall", (0.13, 0.135, 0.14), roughness=0.88)
@@ -88,6 +89,7 @@ else:
     LIGHT_MAT = material("Headlight", (0.72, 0.75, 0.58), roughness=0.18, emission=((0.85, 0.88, 0.66), 0.35))
     AMBER_MAT = material("AmberBeacon", (1.0, 0.30, 0.02), roughness=0.2, emission=((1.0, 0.22, 0.01), 0.85))
     RED_MAT = material("Taillight", (0.30, 0.004, 0.002), roughness=0.24, emission=((0.32, 0.003, 0.001), 1.0))
+    SEAT_MAT = material("SeatFabric", (0.16, 0.09, 0.045), roughness=0.92)
     TIRE_MAT = material("TireRubber", (0.032, 0.034, 0.036), roughness=0.92)
     TREAD_MAT = material("TireTread", (0.022, 0.023, 0.025), roughness=0.97)
     SIDEWALL_MAT = material("TireSidewall", (0.052, 0.047, 0.041), roughness=0.88)
@@ -373,7 +375,6 @@ def build_body(high=True):
     prism_yz("Roof", 0, 2.38, [(-1.52, 2.64), (2.58, 2.64), (2.46, 2.82), (-1.38, 2.82)], ARMOR_MAT, col, root)
     box("RoofCrown", (0, 0.50, 2.845), (1.74, 3.46, 0.07), BODY_MAT, 0.03, col, root)
     for side in (-1, 1):
-        box(f"ShoulderRail_{side}", (side * 1.15, 0.46, 1.91), (0.10, 4.00, 0.11), ARMOR_MAT, 0.025, col, root)
         box(f"CantRail_{side}", (side * 1.15, 0.46, 2.52), (0.12, 4.00, 0.20), BODY_MAT, 0.025, col, root)
         for y in (-1.72, -0.76, 0.26, 1.30):
             box(f"CabinPillar_{side}_{y}", (side * 1.15, y, 1.92), (0.11, 0.09, 1.72), BODY_MAT, 0.018, col, root)
@@ -446,10 +447,12 @@ def build_body(high=True):
     # Simple interior volumes remain visible through the openings and glass.
     for side in (-1, 1):
         for row, y in enumerate((-0.92, 0.48)):
-            box(f"SeatBase_{side}_{row}", (side * 0.55, y, 1.28), (0.60, 0.58, 0.18), DARK_MAT, 0.06, col, root)
-            box(f"SeatBack_{side}_{row}", (side * 0.55, y + 0.23, 1.65), (0.60, 0.18, 0.72), DARK_MAT, 0.06, col, root)
-            box(f"HeadRest_{side}_{row}", (side * 0.55, y + 0.25, 2.08), (0.38, 0.16, 0.22), DARK_MAT, 0.045, col, root)
+            box(f"SeatBase_{side}_{row}", (side * 0.55, y, 1.28), (0.60, 0.58, 0.18), SEAT_MAT, 0.06, col, root)
+            box(f"SeatBack_{side}_{row}", (side * 0.55, y + 0.23, 1.65), (0.60, 0.18, 0.72), SEAT_MAT, 0.06, col, root)
+            box(f"HeadRest_{side}_{row}", (side * 0.55, y + 0.25, 2.08), (0.38, 0.16, 0.22), SEAT_MAT, 0.045, col, root)
+    box("CenterConsole", (0, -0.92, 1.42), (0.34, 0.85, 0.34), DARK_MAT, 0.04, col, root)
     box("Dashboard", (0, -1.28, 1.63), (1.92, 0.38, 0.25), DARK_MAT, 0.04, col, root)
+    box("DashboardTop", (0, -1.34, 1.78), (1.84, 0.30, 0.07), SEAT_MAT, 0.02, col, root)
     cylinder("SteeringWheel", (-0.55, -1.05, 1.73), 0.22, 0.045, DARK_MAT, (math.pi / 2, 0, 0), 16, col, root)
 
     build_front(col, root, high)
@@ -487,27 +490,28 @@ def build_rear(col, root, high):
         box(f"TailLightHousing_{side}", (side * 1.04, 3.13, 1.88), (0.22, 0.12, 0.72), DARK_MAT, 0.018, col, root)
         box(f"TailLightLensRed_{side}", (side * 1.04, 3.20, 2.04), (0.16, 0.04, 0.36), RED_MAT, 0.010, col, root)
         box(f"TailLightLensAmber_{side}", (side * 1.04, 3.20, 1.72), (0.16, 0.04, 0.16), AMBER_MAT, 0.010, col, root)
-    door_l = box("Door_4_L", (-0.47, 3.175, 2.00), (0.86, 0.07, 1.06), ARMOR_MAT, 0.02, col, root)
-    door_r = box("Door_4_R", (0.47, 3.175, 2.00), (0.86, 0.07, 1.06), ARMOR_MAT, 0.02, col, root)
-    for door, side in ((door_l, -1), (door_r, 1)):
-        box(f"TailgateWindowFrame_{side}", (0.0, 0.045, 0.28), (0.66, 0.03, 0.46), DARK_MAT, 0.010, col, door)
-        box(f"TailgateWindow_{side}", (0.0, 0.065, 0.28), (0.58, 0.03, 0.38), GLASS_MAT, 0.008, col, door)
-        box(f"TailgateHandle_{side}", (-side * 0.20, 0.06, -0.38), (0.30, 0.04, 0.06), CHROME_MAT, 0.010, col, door)
-        box(f"TailgateInset_{side}", (0.0, 0.045, -0.18), (0.60, 0.025, 0.34), BODY_MAT, 0.010, col, door)
+    door = box("Door_4", (0, 3.175, 2.00), (1.84, 0.07, 1.06), ARMOR_MAT, 0.02, col, root)
+    box("TailgateWindowFrame", (0.0, 0.045, 0.28), (1.30, 0.03, 0.46), DARK_MAT, 0.010, col, door)
+    box("TailgateWindow", (0.0, 0.065, 0.28), (1.22, 0.03, 0.38), GLASS_MAT, 0.008, col, door)
+    box("TailgateHandle", (0.0, 0.06, -0.38), (0.34, 0.04, 0.06), CHROME_MAT, 0.010, col, door)
+    box("TailgateInset", (0.0, 0.045, -0.18), (1.50, 0.025, 0.30), BODY_MAT, 0.010, col, door)
+    box("TailgateHingeBar", (0.0, 0.02, 0.53), (1.70, 0.09, 0.07), DARK_MAT, 0.012, col, door)
     box("LicensePlateFrame", (-0.82, 3.315, 0.82), (0.60, 0.025, 0.22), DARK_MAT, 0.008, col, root)
     box("LicensePlate", (-0.82, 3.335, 0.82), (0.54, 0.03, 0.17), CHROME_MAT, 0.008, col, root)
     box("TowHitch", (0, 3.30, 0.52), (0.18, 0.34, 0.14), DARK_MAT, 0.015, col, root)
     cylinder("ExhaustPipe", (0.95, 3.02, 0.40), 0.055, 0.55, DARK_MAT, (math.pi / 2, 0, 0), 12, col, root)
     cylinder("ExhaustTip", (0.95, 3.34, 0.40), 0.068, 0.14, CHROME_MAT, (math.pi / 2, 0, 0), 12, col, root)
     if high:
-        box("SpareCarrierArm_L", (-0.38, 3.30, 1.04), (0.08, 0.36, 0.08), DARK_MAT, 0.012, col, root)
-        box("SpareCarrierArm_R", (0.38, 3.30, 1.04), (0.08, 0.36, 0.08), DARK_MAT, 0.012, col, root)
-        cylinder("SpareMount", (0, 3.34, 1.28), 0.07, 0.32, DARK_MAT, (math.pi / 2, 0, 0), 12, col, root)
-        cylinder("SpareTire", (0, 3.46, 1.28), 0.54, 0.26, DARK_MAT, (math.pi / 2, 0, 0), 20, col, root)
-        cylinder("SpareHub", (0, 3.605, 1.28), 0.22, 0.045, CHROME_MAT, (math.pi / 2, 0, 0), 14, col, root)
-        box("SpareLatch", (0, 3.63, 1.28), (0.16, 0.04, 0.07), CHROME_MAT, 0.010, col, root)
+        # The spare rides on the tailgate itself, so it swings up with the door.
+        box("SpareCarrierArm_L", (-0.38, 0.12, -0.55), (0.08, 0.36, 0.08), DARK_MAT, 0.012, col, door)
+        box("SpareCarrierArm_R", (0.38, 0.12, -0.55), (0.08, 0.36, 0.08), DARK_MAT, 0.012, col, door)
+        cylinder("SpareMount", (0, 0.17, -0.35), 0.07, 0.32, DARK_MAT, (math.pi / 2, 0, 0), 12, col, door)
+        cylinder("SpareTire", (0, 0.285, -0.35), 0.48, 0.26, DARK_MAT, (math.pi / 2, 0, 0), 20, col, door)
+        cylinder("SpareHub", (0, 0.43, -0.35), 0.20, 0.045, CHROME_MAT, (math.pi / 2, 0, 0), 14, col, door)
+        box("SpareLatch", (0, 0.455, -0.35), (0.16, 0.04, 0.07), CHROME_MAT, 0.010, col, door)
 
 def build_roof_rig(col, root, high):
+    box("RoofPlatform", (0, 0.42, 2.90), (1.70, 3.70, 0.05), DARK_MAT, 0.015, col, root)
     for side in (-1, 1):
         box(f"RoofRail_{side}", (side * 0.91, 0.42, 2.94), (0.11, 4.02, 0.12), CHROME_MAT, 0.018, col, root)
     for y in (-1.45, 0.42, 2.30):

@@ -92,18 +92,24 @@ func _add_tree(position: Vector3, index: int) -> void:
 	trunk.add_to_group("weather_tree_mesh")
 	add_child(trunk)
 
-	var crown := MeshInstance3D.new()
-	var crown_mesh := CylinderMesh.new()
-	crown_mesh.top_radius = 0.0
-	crown_mesh.bottom_radius = 1.75
-	crown_mesh.height = 4.8
-	crown_mesh.radial_segments = 7
-	crown.mesh = crown_mesh
-	crown.position = position + Vector3(0.0, 4.4, 0.0)
-	crown.rotation_degrees.y = float(index) * 23.0
-	crown.material_override = _tree_material(Color(0.16, 0.34, 0.19))
-	crown.add_to_group("weather_tree_mesh")
-	add_child(crown)
+	var crown_offsets := [
+		Vector3(0.0, 4.5, 0.0), Vector3(0.85, 3.9, 0.3), Vector3(-0.8, 4.05, -0.25), Vector3(0.15, 5.35, -0.4),
+	]
+	var crown_radii := [1.55, 1.05, 0.95, 0.85]
+	for blob_index in range(crown_offsets.size()):
+		var crown := MeshInstance3D.new()
+		var crown_mesh := SphereMesh.new()
+		crown_mesh.radius = crown_radii[blob_index]
+		crown_mesh.height = crown_radii[blob_index] * 2.0
+		crown_mesh.radial_segments = 10
+		crown_mesh.rings = 6
+		crown.mesh = crown_mesh
+		crown.position = position + crown_offsets[blob_index]
+		crown.scale = Vector3(1.0, 0.82, 1.0)
+		crown.rotation_degrees.y = float(index * 3 + blob_index) * 23.0
+		crown.material_override = _tree_material(Color(0.16, 0.34, 0.19).lightened(float(blob_index) * 0.03))
+		crown.add_to_group("weather_tree_mesh")
+		add_child(crown)
 
 func _add_markers() -> void:
 	var start := MeshInstance3D.new()

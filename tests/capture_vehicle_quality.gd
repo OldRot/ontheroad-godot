@@ -41,10 +41,10 @@ func _initialize() -> void:
 	await _capture("vehicle_quality_tyre_mud.png")
 
 	# Open side and tailgate panels, rear three-quarter view.
-	for door_name in ["Door_1_L", "Door_2_L", "Door_3_L", "Door_4_L", "Door_4_R"]:
+	for door_name in ["Door_1_L", "Door_2_L", "Door_4"]:
 		doors.call("open_door", door_name)
 	await create_timer(0.9).timeout
-	camera.global_position = vehicle.global_position + Vector3(7.8, 3.5, 7.9)
+	camera.global_position = vehicle.global_position + Vector3(5.0, 2.3, 5.2)
 	camera.look_at(vehicle.global_position + Vector3(0.0, 0.55, 0.5), Vector3.UP)
 	await _capture("vehicle_quality_doors_open.png")
 	quit()
