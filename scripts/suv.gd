@@ -346,7 +346,7 @@ func _build_cockpit() -> void:
 	var pivot := Node3D.new()
 	pivot.name = "SteeringPivot"
 	pivot.position = Vector3(-0.55, 0.78, 1.22)
-	pivot.rotation.x = 0.85
+	pivot.rotation.x = 0.45
 	_visual.add_child(pivot)
 	_steering_spinner = Node3D.new()
 	_steering_spinner.name = "SteeringSpinner"
@@ -367,16 +367,7 @@ func _build_cockpit() -> void:
 	rim.rotation.x = PI * 0.5
 	rim.material_override = rim_mat
 	_steering_spinner.add_child(rim)
-	for grip_angle_deg in [-25.0, 0.0, 25.0, 155.0, 180.0, 205.0]:
-		var grip_angle := deg_to_rad(grip_angle_deg)
-		var grip := MeshInstance3D.new()
-		var grip_mesh := BoxMesh.new()
-		grip_mesh.size = Vector3(0.042, 0.075, 0.042)
-		grip.mesh = grip_mesh
-		grip.position = Vector3(cos(grip_angle), sin(grip_angle), 0.0) * 0.1525
-		grip.rotation.z = grip_angle + PI * 0.5
-		grip.material_override = grip_mat
-		_steering_spinner.add_child(grip)
+
 	for trim_x in [-0.085, 0.085]:
 		var trim := MeshInstance3D.new()
 		var trim_mesh := BoxMesh.new()
@@ -572,22 +563,6 @@ func _build_cockpit() -> void:
 		spot.visible = false
 		_visual.add_child(spot)
 		_headlight_spots.append(spot)
-	for stalk_spec in [[Vector3(-0.68, 0.74, 1.06), 0.5, Vector3(-0.81, 0.78, 1.06)], [Vector3(-0.42, 0.70, 1.06), -0.35, Vector3(-0.29, 0.67, 1.06)]]:
-		var stalk := MeshInstance3D.new()
-		var stalk_box := BoxMesh.new()
-		stalk_box.size = Vector3(0.24, 0.02, 0.02)
-		stalk.mesh = stalk_box
-		stalk.position = stalk_spec[0]
-		stalk.rotation.z = stalk_spec[1]
-		stalk.material_override = plastic
-		_visual.add_child(stalk)
-		var stalk_tip := MeshInstance3D.new()
-		var tip_mesh := BoxMesh.new()
-		tip_mesh.size = Vector3(0.05, 0.04, 0.04)
-		stalk_tip.mesh = tip_mesh
-		stalk_tip.position = stalk_spec[2]
-		stalk_tip.material_override = plastic
-		_visual.add_child(stalk_tip)
 	var mirror_stalk := MeshInstance3D.new()
 	var stalk_mesh := BoxMesh.new()
 	stalk_mesh.size = Vector3(0.05, 0.14, 0.04)
