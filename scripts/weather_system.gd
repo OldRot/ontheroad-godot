@@ -49,6 +49,7 @@ var _atmospheric_fog: CPUParticles3D
 var _atmospheric_fog_material: StandardMaterial3D
 var _rain_material: StandardMaterial3D
 var _snow_material: StandardMaterial3D
+var _clouds: Array[Sprite3D] = []
 var _surface_materials: Array[ShaderMaterial] = []
 var _tree_materials: Array[ShaderMaterial] = []
 var _transition_speed := 1.35
@@ -62,6 +63,7 @@ func _ready() -> void:
 	_build_environment()
 	_build_lights()
 	_build_stars()
+	_build_clouds()
 	_build_precipitation()
 	_build_atmospheric_fog()
 	_apply_weather("sunny", true)
@@ -80,6 +82,10 @@ func _process(delta: float) -> void:
 	_apply_surface_wetness()
 	_apply_surface_friction()
 	_apply_tree_wind()
+	for cloud in _clouds:
+		cloud.position.x += delta * 2.2
+		if cloud.position.x > 760.0:
+			cloud.position.x = -760.0
 	_update_lightning(delta)
 
 func set_weather(weather_name: String) -> void:
@@ -232,6 +238,33 @@ func _build_stars() -> void:
 		_stars.add_child(star)
 	_stars.visible = false
 	add_child(_stars)
+
+func _build_clouds() -> void:
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	gradient.colors = PackedColorArray([
+		Color(1.0, 1.0, 1.0, 0.85),
+		Color(1.0, 1.0, 1.0, 0.40),
+		Color(1.0, 1.0, 1.0, 0.0),
+	])
+	var cloud_texture := GradientTexture2D.new()
+	cloud_texture.gradient = gradient
+	cloud_texture.width = 256
+	cloud_texture.height = 256
+	cloud_texture.fill = GradientTexture2D.FILL_RADIAL
+	cloud_texture.fill_from = Vector2(0.5, 0.5)
+	cloud_texture.fill_to = Vector2(1.0, 0.5)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 60606
+	for index in range(9):
+		var cloud := Sprite3D.new()
+		cloud.name = "Cloud_%d" % index
+		cloud.texture = cloud_texture
+		cloud.pixel_size = rng.randf_range(0.7, 1.3)
+		cloud.position = Vector3(rng.randf_range(-700.0, 700.0), rng.randf_range(125.0, 185.0), rng.randf_range(-700.0, 700.0))
+		cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_clouds.append(cloud)
+		add_child(cloud)
 
 func _build_precipitation() -> void:
 	_rain = CPUParticles3D.new()
@@ -411,7 +444,7 @@ func _apply_atmosphere() -> void:
 	_environment.fog_density = fog_density
 	_environment.fog_light_color = Color(0.62, 0.68, 0.65).lerp(Color(0.46, 0.50, 0.53), overcast)
 	_environment.fog_light_energy = lerpf(0.75, 1.05, overcast)
-	_environment.fog_sun_scatter = lerpf(0.12, 0.03, overcast)
+	_environment.fog_sun_scatter = lerpf(0.35, 0.08, overcast)
 	_environment.fog_sky_affect = lerpf(0.35, 0.75, overcast)
 	if _atmosphere_profile == "fog":
 		# Fog needs a distinct render-atmosphere profile, not only a HUD label.
@@ -436,6 +469,9 @@ func _apply_atmosphere() -> void:
 	_environment.ambient_light_energy = lerpf(0.55, 0.36, overcast) * lerpf(0.16, 1.0, daylight)
 	if _stars != null:
 		_stars.visible = night > 0.38
+	var cloud_alpha := lerpf(0.75, 0.30, overcast) * lerpf(0.20, 1.0, daylight)
+	for cloud in _clouds:
+		cloud.modulate.a = cloud_alpha
 	var fog_amount := clampf(atmospheric_fog_strength, 0.0, 1.0)
 	_atmospheric_fog.emitting = fog_amount > 0.015
 	_atmospheric_fog_material.albedo_color.a = lerpf(0.0, 0.32, fog_amount)

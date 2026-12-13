@@ -90,6 +90,7 @@ func _process(_delta: float) -> void:
 
 
 func _build_hud() -> void:
+	UiTheme.vignette(self)
 	# Sağ üst: ince durum şeridi (saat/hava + araç parametreleri)
 	var status_chip := UiTheme.panel_column(self, Vector2(964.0, 14.0), 300.0, Color(0.42, 0.50, 0.55, 0.40))
 	_weather_label = UiTheme.make_label(status_chip, "08:00 • DAY • WIND 0.4 • RAIN 0%", 12, UiTheme.COLOR_TEXT)

@@ -62,6 +62,7 @@ func _process(_delta: float) -> void:
 		]
 
 func _build_hud() -> void:
+	UiTheme.vignette(self)
 	# Sol üst: ince başlık şeridi
 	var chip := UiTheme.panel_column(self, Vector2(16.0, 14.0), 320.0, UiTheme.COLOR_ACCENT)
 	UiTheme.make_label(chip, "VEHICLE PHYSICS LAB", 13, UiTheme.COLOR_ACCENT)

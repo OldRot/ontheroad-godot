@@ -288,6 +288,46 @@ func _add_grass_tufts() -> void:
 	multimesh_instance.multimesh = multimesh
 	multimesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(multimesh_instance)
+	_add_flowers()
+
+func _add_flowers() -> void:
+	var flower_mesh := SphereMesh.new()
+	flower_mesh.radius = 0.07
+	flower_mesh.height = 0.14
+	flower_mesh.radial_segments = 6
+	flower_mesh.rings = 3
+	var flower_material := StandardMaterial3D.new()
+	flower_material.albedo_color = Color.WHITE
+	flower_material.vertex_color_use_as_albedo = true
+	flower_material.roughness = 0.6
+	flower_mesh.material = flower_material
+	var flower_colors := [Color(0.95, 0.92, 0.85), Color(0.95, 0.80, 0.30), Color(0.78, 0.62, 0.92)]
+	var flower_rng := RandomNumberGenerator.new()
+	flower_rng.seed = 778
+	var flower_transforms: Array[Transform3D] = []
+	var flower_instance_colors: Array[Color] = []
+	var flower_attempts := 0
+	while flower_transforms.size() < 140 and flower_attempts < 600:
+		flower_attempts += 1
+		var fx := flower_rng.randf_range(-450.0, 450.0)
+		var fz := flower_rng.randf_range(-450.0, 450.0)
+		if absf(fx) < 11.0 or absf(fz) < 11.0:
+			continue
+		var flower_basis := Basis(Vector3.UP, flower_rng.randf_range(0.0, TAU)) * Basis.from_scale(Vector3.ONE * flower_rng.randf_range(0.8, 1.4))
+		flower_transforms.append(Transform3D(flower_basis, Vector3(fx, 0.16, fz)))
+		flower_instance_colors.append(flower_colors[flower_transforms.size() % flower_colors.size()])
+	var flower_multimesh := MultiMesh.new()
+	flower_multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	flower_multimesh.use_colors = true
+	flower_multimesh.mesh = flower_mesh
+	flower_multimesh.instance_count = flower_transforms.size()
+	for instance_index in range(flower_transforms.size()):
+		flower_multimesh.set_instance_transform(instance_index, flower_transforms[instance_index])
+		flower_multimesh.set_instance_color(instance_index, flower_instance_colors[instance_index])
+	var flower_instance := MultiMeshInstance3D.new()
+	flower_instance.multimesh = flower_multimesh
+	flower_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(flower_instance)
 
 func _add_forest_clusters() -> void:
 	var rng := RandomNumberGenerator.new()

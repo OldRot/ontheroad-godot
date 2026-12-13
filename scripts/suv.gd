@@ -551,6 +551,13 @@ func _build_cockpit() -> void:
 		part.position = spec[1]
 		part.material_override = spec[2]
 		mirror_pivot.add_child(part)
+	var beam_mat := StandardMaterial3D.new()
+	beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	beam_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	beam_mat.albedo_color = Color(1.0, 0.88, 0.66, 0.055)
+	beam_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	beam_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for spot_x in [-0.93, 0.93]:
 		var spot := SpotLight3D.new()
 		spot.name = "HeadlightSpot_L" if spot_x < 0.0 else "HeadlightSpot_R"
@@ -563,6 +570,18 @@ func _build_cockpit() -> void:
 		spot.visible = false
 		_visual.add_child(spot)
 		_headlight_spots.append(spot)
+		var beam := MeshInstance3D.new()
+		var beam_mesh := CylinderMesh.new()
+		beam_mesh.top_radius = 0.85
+		beam_mesh.bottom_radius = 0.06
+		beam_mesh.height = 7.0
+		beam_mesh.radial_segments = 16
+		beam.mesh = beam_mesh
+		beam.rotation.x = -PI * 0.5
+		beam.position = Vector3(0.0, 0.0, -3.5)
+		beam.material_override = beam_mat
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		spot.add_child(beam)
 	var mirror_stalk := MeshInstance3D.new()
 	var stalk_mesh := BoxMesh.new()
 	stalk_mesh.size = Vector3(0.05, 0.14, 0.04)

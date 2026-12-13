@@ -9,6 +9,7 @@ func _initialize() -> void:
 	vehicle.call("set_first_person", true)
 	await create_timer(0.4).timeout
 	await _capture("cockpit_idle.png")
+	vehicle.call("set_headlights", true)
 	vehicle.linear_velocity = vehicle.global_basis.z * 16.0
 	var mechanics: Object = vehicle.get("_mechanics")
 	mechanics.set("engine_rpm", 3200.0)
