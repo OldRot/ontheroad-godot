@@ -1,7 +1,7 @@
 class_name OpenWorldMap
 extends RefCounted
 
-const WORLD_BOUNDS := Rect2(Vector2(-230.0, -230.0), Vector2(460.0, 460.0))
+const WORLD_BOUNDS := Rect2(Vector2(-2000.0, -2000.0), Vector2(4000.0, 4000.0))
 
 const LANDMARKS := [
 	{"id": "sunken_tower", "name": "Batık Kule", "position": Vector3(-92.0, 0.0, -74.0), "discovery_radius": 18.0, "kind": "ruin", "reward": {"fuel": 18.0, "damage": 0.25}},

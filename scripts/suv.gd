@@ -576,7 +576,7 @@ func _build_cockpit() -> void:
 	_fp_camera.position = Vector3(-0.55, 1.10, 0.74)
 	_fp_camera.rotation.y = PI
 	_fp_camera.near = 0.05
-	_fp_camera.far = 400.0
+	_fp_camera.far = 2500.0
 	_fp_camera.fov = 82.0
 	_fp_camera.current = false
 	add_child(_fp_camera)

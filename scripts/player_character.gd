@@ -190,6 +190,6 @@ func _build_first_person_camera() -> void:
 	_first_person_camera.position = Vector3(0.0, 1.62, 0.0)
 	_first_person_camera.fov = 78.0
 	_first_person_camera.near = 0.05
-	_first_person_camera.far = 300.0
+	_first_person_camera.far = 1500.0
 	_first_person_camera.rotation.x = _look_pitch
 	add_child(_first_person_camera)

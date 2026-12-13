@@ -14,7 +14,7 @@ func _ready() -> void:
 	add_to_group("vehicle_camera")
 	fov = 68.0
 	near = 0.1
-	far = 300.0
+	far = 2500.0
 	_target = get_parent().get_node("SUV") as OffroadSUV
 
 func set_character_target(target: CharacterBody3D) -> void:

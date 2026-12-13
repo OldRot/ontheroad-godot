@@ -8,7 +8,7 @@ const TREE_BIRCH := preload("res://assets/trees/tree_birch.glb")
 const TREE_MAPLE := preload("res://assets/trees/tree_maple.glb")
 const TERRAIN_SHADER := preload("res://shaders/terrain_weather.gdshader")
 const TREE_SHADER := preload("res://shaders/tree_weather.gdshader")
-const WORLD_HALF_SIZE := 230.0
+const WORLD_HALF_SIZE := 2000.0
 
 var _surface_materials: Array[ShaderMaterial] = []
 var _tree_materials: Array[ShaderMaterial] = []
@@ -25,14 +25,16 @@ func _ready() -> void:
 	_add_grass_tufts()
 	_add_rocks_and_bushes()
 	_add_forest_clusters()
-	_add_boundary_markers()
+	_add_far_hills()
+	_add_outer_forests()
+	_add_power_lines()
 
 func _add_world_ground() -> void:
 	_add_surface_box(Vector3(0.0, -0.75, 0.0), Vector3(WORLD_HALF_SIZE * 2.0, 0.8, WORLD_HALF_SIZE * 2.0), Color(0.25, 0.34, 0.18), "WorldGround", "grass")
 
 func _add_road_network() -> void:
-	_add_road(Vector3(0.0, 0.08, 0.0), Vector2(18.0, 360.0))
-	_add_road(Vector3(0.0, 0.085, 0.0), Vector2(360.0, 18.0))
+	_add_road(Vector3(0.0, 0.08, 0.0), Vector2(18.0, 1600.0))
+	_add_road(Vector3(0.0, 0.085, 0.0), Vector2(1600.0, 18.0))
 	_add_road(Vector3(-88.0, 0.09, -58.0), Vector2(12.0, 260.0))
 	_add_road(Vector3(92.0, 0.095, 54.0), Vector2(250.0, 12.0))
 	_add_road(Vector3(-130.0, 0.1, 64.0), Vector2(230.0, 10.0))
@@ -115,17 +117,20 @@ func _add_road_dashes() -> void:
 	var dash_material := StandardMaterial3D.new()
 	dash_material.albedo_color = Color(0.85, 0.78, 0.45)
 	dash_material.roughness = 0.7
-	for step_index in range(-14, 15):
+	for step_index in range(-66, 67):
 		if step_index == 0:
 			continue
 		for axis in [0, 1]:
 			var dash := MeshInstance3D.new()
 			dash.mesh = dash_mesh
 			dash.material_override = dash_material
+			var along := float(step_index) * 12.0
+			if absi(step_index) > 15:
+				along = signf(along) * (180.0 + float(absi(step_index) - 15) * 24.0)
 			if axis == 0:
-				dash.position = Vector3(0.0, 0.19, float(step_index) * 12.0)
+				dash.position = Vector3(0.0, 0.19, along)
 			else:
-				dash.position = Vector3(float(step_index) * 12.0, 0.19, 0.0)
+				dash.position = Vector3(along, 0.19, 0.0)
 				dash.rotation.y = PI * 0.5
 			add_child(dash)
 
@@ -200,9 +205,9 @@ func _add_rocks_and_bushes() -> void:
 	var landmarks := OpenWorldMap.new().get_landmarks()
 	var placed_rocks := 0
 	var attempts := 0
-	while placed_rocks < 26 and attempts < 300:
+	while placed_rocks < 60 and attempts < 700:
 		attempts += 1
-		var pos := Vector3(rng.randf_range(-215.0, 215.0), 0.0, rng.randf_range(-215.0, 215.0))
+		var pos := Vector3(rng.randf_range(-700.0, 700.0), 0.0, rng.randf_range(-700.0, 700.0))
 		if absf(pos.x) < 12.0 or absf(pos.z) < 12.0:
 			continue
 		var near_landmark := false
@@ -227,9 +232,9 @@ func _add_rocks_and_bushes() -> void:
 	var bush_materials := [_tree_material(Color(0.14, 0.28, 0.13)), _tree_material(Color(0.19, 0.33, 0.16))]
 	var placed_bushes := 0
 	attempts = 0
-	while placed_bushes < 70 and attempts < 400:
+	while placed_bushes < 130 and attempts < 800:
 		attempts += 1
-		var bush_pos := Vector3(rng.randf_range(-215.0, 215.0), 0.30, rng.randf_range(-215.0, 215.0))
+		var bush_pos := Vector3(rng.randf_range(-650.0, 650.0), 0.30, rng.randf_range(-650.0, 650.0))
 		if absf(bush_pos.x) < 11.0 or absf(bush_pos.z) < 11.0:
 			continue
 		var bush := MeshInstance3D.new()
@@ -255,9 +260,9 @@ func _add_grass_tufts() -> void:
 	]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 777
-	for index in range(130):
-		var x := rng.randf_range(-215.0, 215.0)
-		var z := rng.randf_range(-215.0, 215.0)
+	for index in range(240):
+		var x := rng.randf_range(-700.0, 700.0)
+		var z := rng.randf_range(-700.0, 700.0)
 		if absf(x) < 11.0 or absf(z) < 11.0:
 			continue
 		var tuft := MeshInstance3D.new()
@@ -280,6 +285,51 @@ func _add_forest_clusters() -> void:
 		for index in range(14):
 			var offset := Vector3(rng.randf_range(-22.0, 22.0), 0.0, rng.randf_range(-22.0, 22.0))
 			_add_tree(cluster + offset, rng.randf_range(0.8, 1.5))
+
+func _add_far_hills() -> void:
+	_add_hill_dome(Vector3(-650.0, 0.0, -420.0), 190.0, 0.16, Color(0.32, 0.36, 0.26), "grass")
+	_add_hill_dome(Vector3(620.0, 0.0, -380.0), 170.0, 0.17, Color(0.34, 0.35, 0.28), "rock")
+	_add_hill_dome(Vector3(80.0, 0.0, -760.0), 210.0, 0.15, Color(0.31, 0.37, 0.24), "grass")
+	_add_hill_dome(Vector3(-420.0, 0.0, 620.0), 180.0, 0.16, Color(0.33, 0.37, 0.25), "grass")
+	_add_hill_dome(Vector3(560.0, 0.0, 520.0), 160.0, 0.18, Color(0.35, 0.34, 0.28), "rock")
+	_add_hill_dome(Vector3(-120.0, 0.0, 780.0), 200.0, 0.15, Color(0.31, 0.37, 0.24), "grass")
+
+func _add_outer_forests() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31337
+	var clusters := [
+		Vector3(-420.0, 0.0, -260.0), Vector3(380.0, 0.0, -340.0), Vector3(240.0, 0.0, 430.0),
+		Vector3(-360.0, 0.0, 300.0), Vector3(60.0, 0.0, -520.0), Vector3(-80.0, 0.0, 560.0),
+	]
+	for cluster in clusters:
+		for index in range(8):
+			var offset := Vector3(rng.randf_range(-30.0, 30.0), 0.0, rng.randf_range(-30.0, 30.0))
+			_add_tree(cluster + offset, rng.randf_range(0.9, 1.6))
+
+func _add_power_lines() -> void:
+	var pole_mesh := CylinderMesh.new()
+	pole_mesh.top_radius = 0.09
+	pole_mesh.bottom_radius = 0.13
+	pole_mesh.height = 7.0
+	pole_mesh.radial_segments = 7
+	var arm_mesh := BoxMesh.new()
+	arm_mesh.size = Vector3(2.4, 0.09, 0.09)
+	var pole_material := _tree_material(Color(0.24, 0.18, 0.12))
+	var step_index := -10
+	while step_index <= 10:
+		if step_index != 0:
+			var pole := MeshInstance3D.new()
+			pole.mesh = pole_mesh
+			pole.material_override = pole_material
+			pole.position = Vector3(13.0, 3.5, float(step_index) * 60.0)
+			add_child(pole)
+			var arm := MeshInstance3D.new()
+			arm.mesh = arm_mesh
+			arm.material_override = pole_material
+			arm.position = Vector3(13.0, 6.6, float(step_index) * 60.0)
+			arm.rotation.y = PI * 0.5
+			add_child(arm)
+		step_index += 1
 
 func _add_boundary_markers() -> void:
 	for side in [-1.0, 1.0]:
