@@ -8,6 +8,7 @@ var _status_label: Label
 var _transfer_label: Label
 var _wheel_labels: Array[Label] = []
 var _speedometer: Speedometer
+var _touch_controls: TouchControls
 
 func _ready() -> void:
 	_vehicle = get_parent().get_node("SUV") as OffroadSUV
@@ -84,3 +85,11 @@ func _build_hud() -> void:
 		_wheel_labels.append(wheel_label)
 	UiTheme.separator(column)
 	UiTheme.make_label(column, "WASD Sürüş  •  Space El Freni  •  R Sıfırla  •  C Kamera  •  X/L/T/B/G/Q/Z Sistemler", 11, UiTheme.COLOR_MUTED)
+
+	_touch_controls = TouchControls.new()
+	add_child(_touch_controls)
+	_touch_controls.visible = DisplayServer.is_touchscreen_available()
+
+func show_touch_controls() -> void:
+	if _touch_controls != null:
+		_touch_controls.visible = true

@@ -10,6 +10,7 @@ func _initialize() -> void:
     _test_non_traction_wheel_does_not_limit_traction()
     _test_reset_preserves_lifetime_telemetry()
     _test_discovery_reward_restores_fuel_and_reduces_damage()
+    _test_service_restores_fuel_and_repairs_damage_over_time()
     _test_cornering_consumes_available_traction()
     _test_acceleration_loads_rear_and_braking_loads_front()
     _test_automatic_gearbox_uses_rpm_for_sequential_shift()
@@ -183,6 +184,17 @@ func _test_engine_damage_does_not_compound_rpm_decay() -> void:
     for step_index in range(120):
         dynamics.step(0.05, 10.0, 10.0, 1.0, 0.0, 0.0, wheels)
     _assert_true(dynamics.engine_rpm > 1500.0, "engine damage limits RPM without compounding decay to zero")
+
+func _test_service_restores_fuel_and_repairs_damage_over_time() -> void:
+    var dynamics := VehicleDynamics.new()
+    dynamics.fuel = 10.0
+    dynamics.damage = 0.5
+    dynamics.engine_damage = 0.4
+    dynamics.service(1.0)
+    _assert_true(dynamics.fuel > 30.0, "service refuels gradually")
+    _assert_true(dynamics.damage < 0.5 and dynamics.engine_damage < 0.4, "service repairs damage gradually")
+    dynamics.service(10.0)
+    _assert_true(is_equal_approx(dynamics.fuel, 100.0) and is_zero_approx(dynamics.damage) and is_zero_approx(dynamics.engine_damage), "service eventually restores fuel and clears damage")
 
 func _assert_true(condition: bool, label: String) -> void:
     if condition:

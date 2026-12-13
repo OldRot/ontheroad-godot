@@ -12,6 +12,7 @@ var _exploration_event_label: Label
 var _discovery_event_visible_until_msec := 0
 var _visible_discovery_event_id := ""
 var _minimap: Minimap
+var _touch_controls: TouchControls
 var _world: OpenWorldController
 var _vehicle: OffroadSUV
 var _player: Node
@@ -190,3 +191,11 @@ func _build_hud() -> void:
 	var prompt := UiTheme.panel_column(self, Vector2(390.0, 656.0), 500.0, UiTheme.COLOR_WARN)
 	_interaction_label = UiTheme.make_label(prompt, "E: ARAÇTAN İN • WASD: ARAÇ", 15, UiTheme.COLOR_WARN)
 	_interaction_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	_touch_controls = TouchControls.new()
+	add_child(_touch_controls)
+	_touch_controls.visible = DisplayServer.is_touchscreen_available()
+
+func show_touch_controls() -> void:
+	if _touch_controls != null:
+		_touch_controls.visible = true

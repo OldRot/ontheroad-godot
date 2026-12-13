@@ -267,6 +267,11 @@ func repair_vehicle(wheel_states: Array) -> void:
 func refuel_vehicle() -> void:
     fuel = MAX_FUEL
 
+func service(delta: float) -> void:
+    fuel = minf(MAX_FUEL, fuel + 25.0 * delta)
+    damage = maxf(0.0, damage - 0.25 * delta)
+    engine_damage = maxf(0.0, engine_damage - 0.15 * delta)
+
 func apply_discovery_reward(reward: Dictionary) -> void:
     fuel = clampf(fuel + float(reward.get("fuel", 0.0)), 0.0, MAX_FUEL)
     var damage_repair := clampf(float(reward.get("damage", 0.0)), 0.0, 1.0)

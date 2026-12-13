@@ -10,6 +10,9 @@ const MARKER_COLORS := {
 	"village": Color(0.86, 0.58, 0.88),
 }
 
+const SERVICE_POINTS := [Vector3(88.0, 0.0, -82.0), Vector3(-168.0, 0.0, -14.0)]
+const SERVICE_RADIUS := 7.0
+
 var exploration := ExplorationSystem.new()
 var open_world_map := OpenWorldMap.new()
 var _landmark_nodes: Dictionary = {}
@@ -21,7 +24,7 @@ func _ready() -> void:
 	exploration.register_map_landmarks(open_world_map)
 	_build_landmark_markers()
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var explorer := _get_explorer()
 	if explorer == null:
 		return
@@ -29,6 +32,16 @@ func _process(_delta: float) -> void:
 	var snapshot := exploration.update_explorer_position(_explorer_position)
 	_apply_discovery_event(snapshot.get("event", {}))
 	_update_marker_state()
+	_apply_service(delta, explorer)
+
+func _apply_service(delta: float, explorer: Node3D) -> void:
+	var vehicle := explorer as OffroadSUV
+	if vehicle == null or Vector2(vehicle.linear_velocity.x, vehicle.linear_velocity.z).length() > 0.6:
+		return
+	for point in SERVICE_POINTS:
+		if explorer.global_position.distance_to(point) <= SERVICE_RADIUS:
+			vehicle.apply_service(delta)
+			return
 
 func _apply_discovery_event(event: Dictionary) -> void:
 	if event.is_empty() or str(event.get("type", "")) != "discovery":

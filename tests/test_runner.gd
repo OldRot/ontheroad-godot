@@ -484,6 +484,20 @@ func _run_tests() -> void:
 	await create_timer(0.8).timeout
 	_assert_true(vehicle.global_position.distance_to(start_position) < 0.5, "R resets the SUV")
 
+	var service_mechanics: Object = vehicle.get("_mechanics")
+	service_mechanics.set("fuel", 10.0)
+	service_mechanics.set("damage", 0.6)
+	service_mechanics.set("engine_damage", 0.3)
+	vehicle.global_position = Vector3(88.0, 2.0, -82.0)
+	vehicle.linear_velocity = Vector3.ZERO
+	vehicle.angular_velocity = Vector3.ZERO
+	await create_timer(1.6).timeout
+	mode_snapshot = vehicle.call("get_mechanics_snapshot")
+	_assert_true(float(mode_snapshot.get("fuel", 0.0)) > 25.0, "camp service refuels a parked SUV")
+	_assert_true(float(mode_snapshot.get("damage", 1.0)) < 0.6, "camp service repairs a parked SUV")
+	vehicle.call("reset_vehicle")
+	await create_timer(0.8).timeout
+
 	scene.queue_free()
 	await process_frame
 
@@ -503,6 +517,22 @@ func _run_tests() -> void:
 		var lab_snapshot: Dictionary = lab_scene.call("get_lab_snapshot")
 		_assert_true(lab_snapshot.has("run_time"), "vehicle laboratory exposes run timing")
 		_assert_true(lab_snapshot.has("wheel_states"), "vehicle laboratory exposes per-wheel telemetry")
+		var lab_hud := lab_scene.get_node_or_null("VehicleLabHUD")
+		lab_hud.call("show_touch_controls")
+		await process_frame
+		var touch_layer := lab_hud.get_node_or_null("TouchControls") if lab_hud != null else null
+		_assert_true(touch_layer != null and touch_layer.visible, "lab HUD can show touch controls")
+		var gas_button: Button = null
+		if touch_layer != null:
+			for candidate in touch_layer.find_children("*", "Button", true, false):
+				if candidate.text == "GAZ":
+					gas_button = candidate
+		_assert_true(gas_button != null, "touch controls expose a throttle button")
+		if gas_button != null:
+			gas_button.emit_signal("button_down")
+			_assert_true(Input.is_action_pressed("drive_forward"), "touch throttle presses the drive action")
+			gas_button.emit_signal("button_up")
+			_assert_true(not Input.is_action_pressed("drive_forward"), "touch throttle release frees the drive action")
 		lab_scene.queue_free()
 		await process_frame
 

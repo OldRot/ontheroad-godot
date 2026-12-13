@@ -139,6 +139,12 @@ func repair_vehicle() -> void:
 func refuel_vehicle() -> void:
 	_mechanics.refuel_vehicle()
 
+func apply_service(delta: float) -> void:
+	_mechanics.service(delta)
+	if _mechanics.damage <= 0.0 and _mechanics.engine_damage <= 0.0:
+		for wheel_state in _wheel_states:
+			wheel_state.repair()
+
 func apply_discovery_reward(reward: Dictionary) -> void:
 	_mechanics.apply_discovery_reward(reward)
 
