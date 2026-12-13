@@ -59,7 +59,7 @@ func _exit_tree() -> void:
 func _physics_process(delta: float) -> void:
 	var doors := get_doors()
 	if doors != null:
-		doors.set_locked(linear_velocity.length() > 0.35)
+		doors.set_locked(Vector2(linear_velocity.x, linear_velocity.z).length() > 0.35)
 	if _occupant == null:
 		engine_force = 0.0
 		brake = BRAKE_FORCE
@@ -452,7 +452,7 @@ func _apply_surface_friction(command: Dictionary) -> void:
 		var axle_bias := float(command.get("rear_grip_bias", 1.0)) if is_rear else float(command.get("front_grip_bias", 1.0))
 		var effective_grip := float(state.grip) * axle_bias
 		wheel.wheel_friction_slip = clampf((effective_grip + diff_bonus) * (1.0 - float(state.mud) * 0.18), 0.12, 1.25)
-		wheel.suspension_stiffness = lerpf(46.0, 58.0, clampf(effective_grip - 0.45, 0.0, 0.8))
+		wheel.suspension_stiffness = lerpf(34.0, 44.0, clampf(effective_grip - 0.45, 0.0, 0.8))
 		wheel.damping_compression = lerpf(0.55, 0.72, clampf(float(state.mud), 0.0, 1.0))
 
 func _apply_brake_distribution(reverse_input: float, speed_kmh: float) -> void:
@@ -532,12 +532,12 @@ func _build_wheels() -> void:
 		wheel.position = wheel_positions[index]
 		wheel.use_as_traction = true
 		wheel.use_as_steering = index >= 2
-		wheel.wheel_rest_length = 0.36
+		wheel.wheel_rest_length = 0.24
 		wheel.wheel_radius = 0.66
 		wheel.wheel_friction_slip = 1.0
 		wheel.wheel_roll_influence = 0.12
 		wheel.suspension_travel = 0.36
-		wheel.suspension_stiffness = 46.0
+		wheel.suspension_stiffness = 34.0
 		wheel.suspension_max_force = 16000.0
 		wheel.damping_compression = 0.55
 		wheel.damping_relaxation = 0.65

@@ -432,10 +432,12 @@ def build_body(high=True):
     rear_cargo = prism_yz("RearCargo", 0, 2.32, [(2.30, 1.34), (3.16, 1.34), (3.16, 2.08), (2.48, 2.66), (2.30, 2.66)], BODY_MAT, col, root)
 
     # Slim arch lips finish the opening without looking like detached rings.
+    # Mud flaps hang BEHIND each tyre (toward the rear), clear of the tread.
     for side in (-1, 1):
         for axle, y in (("F", -2.30), ("R", 2.30)):
             fender_arch(f"FenderArch_{axle}_{side}", side, y, 0.66, 0.82, ARMOR_MAT, col, root)
-            box(f"FenderSkirt_{axle}_{side}", (side * 1.24, y, 0.47), (0.30, 1.42, 0.11), DARK_MAT, 0.025, col, root)
+            flap_y = y + 0.78
+            box(f"MudFlap_{axle}_{side}", (side * 1.32, flap_y, 0.42), (0.36, 0.05, 0.52), DARK_MAT, 0.015, col, root)
 
     # Simple interior volumes remain visible through the openings and glass.
     for side in (-1, 1):
@@ -470,8 +472,8 @@ def build_front(col, root, high):
         box(f"HeadlightLens_{side}", (side * 0.93, -2.93, 1.56), (0.27, 0.035, 0.58), LIGHT_MAT, 0.012, col, root)
         box(f"TurnSignal_{side}", (side * 0.93, -2.94, 1.17), (0.29, 0.035, 0.11), AMBER_MAT, 0.008, col, root)
     box("WinchMount", (0, -3.21, 1.07), (0.68, 0.16, 0.22), CHROME_MAT, 0.02, col, root)
-    cylinder("WinchDrum", (0, -3.31, 1.07), 0.21, 0.40, DARK_MAT, (math.pi / 2, 0, 0), 16, col, root)
-    box("WinchHook", (0, -3.52, 0.91), (0.14, 0.25, 0.10), CHROME_MAT, 0.025, col, root)
+    cylinder("WinchDrum", (0, -3.28, 1.07), 0.17, 0.40, DARK_MAT, (math.pi / 2, 0, 0), 16, col, root)
+    box("WinchHook", (0, -3.40, 0.93), (0.14, 0.18, 0.10), CHROME_MAT, 0.025, col, root)
     box("TowPoint", (0, -3.43, 0.74), (0.40, 0.12, 0.11), CHROME_MAT, 0.02, col, root)
 
 def build_rear(col, root, high):
