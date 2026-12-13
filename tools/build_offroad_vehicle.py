@@ -87,7 +87,7 @@ else:
     GLASS_MAT = material("SmokedGlass", (0.015, 0.045, 0.060), roughness=0.08, alpha=0.72, transmission=0.0)
     CHROME_MAT = material("GalvanizedMetal", (0.25, 0.29, 0.31), metallic=0.9, roughness=0.38)
     LIGHT_MAT = material("Headlight", (0.72, 0.75, 0.58), roughness=0.18, emission=((0.85, 0.88, 0.66), 0.35))
-    AMBER_MAT = material("AmberBeacon", (1.0, 0.30, 0.02), roughness=0.2, emission=((1.0, 0.22, 0.01), 0.85))
+    AMBER_MAT = material("AmberBeacon", (1.0, 0.30, 0.02), roughness=0.2, emission=((1.0, 0.22, 0.01), 0.5))
     RED_MAT = material("Taillight", (0.30, 0.004, 0.002), roughness=0.24, emission=((0.32, 0.003, 0.001), 1.0))
     SEAT_MAT = material("SeatFabric", (0.16, 0.09, 0.045), roughness=0.92)
     TIRE_MAT = material("TireRubber", (0.032, 0.034, 0.036), roughness=0.92)
@@ -383,7 +383,7 @@ def build_body(high=True):
     for side in (-1, 1):
         beam(f"WindshieldPillar_{side}", (side * 1.12, -1.55, 1.68), (side * 1.12, -1.22, 2.66), 0.11, 0.11, BODY_MAT, col, root)
         beam(f"RearPillar_{side}", (side * 1.12, 2.36, 1.58), (side * 1.12, 2.12, 2.66), 0.12, 0.12, BODY_MAT, col, root)
-    box("RearBulkhead", (0, 2.34, 2.00), (2.14, 0.15, 1.22), BODY_MAT, 0.035, col, root)
+    box("CargoFloor", (0, 2.05, 1.17), (2.05, 2.10, 0.06), DARK_MAT, 0.015, col, root)
 
     windshield = box("Windshield", (0, -1.52, 2.12), (1.98, 0.06, 1.02), GLASS_MAT, 0.01, col, root)
     windshield.rotation_euler.x = math.radians(-18)
@@ -434,7 +434,10 @@ def build_body(high=True):
         rear = box(f"RearQuarter_{side}", (side * 1.19, 2.24, 1.30), (0.16, 1.88, 1.16), BODY_MAT, 0.025, col, root)
         cut_wheel_openings(front, (-2.30,), 0.66, 0.78)
         cut_wheel_openings(rear, (2.30,), 0.66, 0.78)
-    rear_cargo = prism_yz("RearCargo", 0, 2.32, [(2.30, 1.34), (3.16, 1.34), (3.16, 2.08), (2.48, 2.66), (2.30, 2.66)], BODY_MAT, col, root)
+    box("RearHeader", (0, 2.85, 2.60), (2.30, 0.68, 0.14), BODY_MAT, 0.03, col, root)
+    box("RearSill", (0, 3.08, 1.30), (2.30, 0.20, 0.34), BODY_MAT, 0.03, col, root)
+    for side in (-1, 1):
+        box(f"RearCorner_{side}", (side * 1.13, 2.85, 2.25), (0.16, 0.70, 0.80), BODY_MAT, 0.025, col, root)
 
     # Slim arch lips finish the opening without looking like detached rings.
     # Mud flaps hang BEHIND each tyre (toward the rear), clear of the tread.
@@ -490,12 +493,12 @@ def build_rear(col, root, high):
         box(f"TailLightHousing_{side}", (side * 1.04, 3.13, 1.88), (0.22, 0.12, 0.72), DARK_MAT, 0.018, col, root)
         box(f"TailLightLensRed_{side}", (side * 1.04, 3.20, 2.04), (0.16, 0.04, 0.36), RED_MAT, 0.010, col, root)
         box(f"TailLightLensAmber_{side}", (side * 1.04, 3.20, 1.72), (0.16, 0.04, 0.16), AMBER_MAT, 0.010, col, root)
-    door = box("Door_4", (0, 3.175, 2.00), (1.84, 0.07, 1.06), ARMOR_MAT, 0.02, col, root)
+    door = box("Door_4", (0, 3.175, 2.00), (2.02, 0.07, 1.06), ARMOR_MAT, 0.02, col, root)
     box("TailgateWindowFrame", (0.0, 0.045, 0.28), (1.30, 0.03, 0.46), DARK_MAT, 0.010, col, door)
     box("TailgateWindow", (0.0, 0.065, 0.28), (1.22, 0.03, 0.38), GLASS_MAT, 0.008, col, door)
     box("TailgateHandle", (0.0, 0.06, -0.38), (0.34, 0.04, 0.06), CHROME_MAT, 0.010, col, door)
-    box("TailgateInset", (0.0, 0.045, -0.18), (1.50, 0.025, 0.30), BODY_MAT, 0.010, col, door)
-    box("TailgateHingeBar", (0.0, 0.02, 0.53), (1.70, 0.09, 0.07), DARK_MAT, 0.012, col, door)
+    box("TailgateInset", (0.0, 0.045, -0.18), (1.70, 0.025, 0.30), BODY_MAT, 0.010, col, door)
+    box("TailgateHingeBar", (0.0, 0.02, 0.53), (1.90, 0.09, 0.07), DARK_MAT, 0.012, col, door)
     box("LicensePlateFrame", (-0.82, 3.315, 0.82), (0.60, 0.025, 0.22), DARK_MAT, 0.008, col, root)
     box("LicensePlate", (-0.82, 3.335, 0.82), (0.54, 0.03, 0.17), CHROME_MAT, 0.008, col, root)
     box("TowHitch", (0, 3.30, 0.52), (0.18, 0.34, 0.14), DARK_MAT, 0.015, col, root)
