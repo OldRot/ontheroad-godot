@@ -14,6 +14,7 @@ func _ready() -> void:
 	_add_road_network()
 	_add_biomes()
 	_add_landmark_structures()
+	_add_grass_tufts()
 	_add_forest_clusters()
 	_add_boundary_markers()
 
@@ -98,6 +99,32 @@ func _add_visual_box(parent: Node3D, box_name: String, size: Vector3, offset: Ve
 		body.add_child(collision)
 		parent.add_child(body)
 	return instance
+
+func _add_grass_tufts() -> void:
+	var tuft_mesh := SphereMesh.new()
+	tuft_mesh.radius = 0.5
+	tuft_mesh.height = 1.0
+	tuft_mesh.radial_segments = 8
+	tuft_mesh.rings = 4
+	var tuft_materials := [
+		_tree_material(Color(0.16, 0.30, 0.14)),
+		_tree_material(Color(0.22, 0.36, 0.17)),
+		_tree_material(Color(0.13, 0.25, 0.12)),
+	]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 777
+	for index in range(130):
+		var x := rng.randf_range(-215.0, 215.0)
+		var z := rng.randf_range(-215.0, 215.0)
+		if absf(x) < 11.0 or absf(z) < 11.0:
+			continue
+		var tuft := MeshInstance3D.new()
+		tuft.mesh = tuft_mesh
+		tuft.position = Vector3(x, 0.12, z)
+		tuft.scale = Vector3(rng.randf_range(0.8, 1.6), 0.4, rng.randf_range(0.8, 1.6))
+		tuft.rotation.y = rng.randf_range(0.0, TAU)
+		tuft.material_override = tuft_materials[index % tuft_materials.size()]
+		add_child(tuft)
 
 func _add_forest_clusters() -> void:
 	var rng := RandomNumberGenerator.new()

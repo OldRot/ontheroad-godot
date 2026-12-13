@@ -2,16 +2,7 @@ extends Node3D
 
 const LAB_SCENE := "res://scenes/vehicle_lab.tscn"
 const WORLD_SCENE := "res://main.tscn"
-const SHOWCASE_POSITION := Vector3(0.0, 1.05, 18.0)
-const WHEEL_POSITIONS := [
-	Vector3(-1.34, -0.45, -2.30), Vector3(1.34, -0.45, -2.30),
-	Vector3(-1.34, -0.45, 2.30), Vector3(1.34, -0.45, 2.30),
-]
 
-var _camera: Camera3D
-var _showcase: Node3D
-var _orbit_angle := 0.7
-var _time := 0.0
 var _dim: ColorRect
 var _help_panel: PanelContainer
 var _settings_panel: PanelContainer
@@ -24,84 +15,13 @@ var _first_button: Button
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	GameSettings.load_settings()
-	_camera = get_node_or_null("OrbitCamera") as Camera3D
-	_build_showcase()
-	_build_dust()
 	_build_ui()
-	if _camera != null:
-		_camera.current = true
 	if _first_button != null:
 		_first_button.grab_focus()
-
-func _process(delta: float) -> void:
-	_time += delta
-	_orbit_angle += delta * 0.11
-	if _camera == null or _showcase == null:
-		return
-	var radius := 9.8 + sin(_time * 0.17) * 1.4
-	var height := 3.4 + sin(_time * 0.23) * 0.8
-	_camera.global_position = _showcase.global_position + Vector3(sin(_orbit_angle) * radius, height, cos(_orbit_angle) * radius)
-	_camera.look_at(_showcase.global_position + Vector3(0.0, 0.9, 0.0), Vector3.UP)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		_hide_overlays()
-
-func _build_showcase() -> void:
-	_showcase = Node3D.new()
-	_showcase.name = "ShowcaseSUV"
-	_showcase.position = SHOWCASE_POSITION
-	_showcase.rotation.y = PI
-	add_child(_showcase)
-	var visual := VehicleAssetVisual.new()
-	_showcase.add_child(visual)
-	visual.build_visual()
-	for index in range(WHEEL_POSITIONS.size()):
-		var holder := Node3D.new()
-		holder.name = "ShowcaseWheel%d" % index
-		holder.position = WHEEL_POSITIONS[index]
-		_showcase.add_child(holder)
-		visual.build_wheel_visual(holder, index)
-	for side in [-0.72, 0.72]:
-		var headlight := SpotLight3D.new()
-		headlight.name = "ShowcaseHeadlight"
-		headlight.position = Vector3(side, 0.15, 2.65)
-		headlight.rotation_degrees = Vector3(0.0, 180.0, 0.0)
-		headlight.light_color = Color(1.0, 0.88, 0.68)
-		headlight.light_energy = 2.2
-		headlight.spot_range = 20.0
-		headlight.spot_angle = 26.0
-		_showcase.add_child(headlight)
-
-func _build_dust() -> void:
-	var particles := GPUParticles3D.new()
-	particles.name = "MenuDust"
-	particles.amount = 90
-	particles.lifetime = 7.0
-	particles.preprocess = 7.0
-	particles.position = SHOWCASE_POSITION + Vector3(0.0, 1.5, 0.0)
-	var process := ParticleProcessMaterial.new()
-	process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	process.emission_sphere_radius = 7.0
-	process.direction = Vector3(0.0, 1.0, 0.0)
-	process.spread = 180.0
-	process.gravity = Vector3(0.03, 0.015, 0.0)
-	process.initial_velocity_min = 0.08
-	process.initial_velocity_max = 0.32
-	process.scale_min = 0.6
-	process.scale_max = 1.6
-	process.color = Color(1.0, 0.86, 0.62, 0.5)
-	particles.process_material = process
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.045, 0.045)
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	material.vertex_color_use_as_albedo = true
-	quad.material = material
-	particles.draw_pass_1 = quad
-	add_child(particles)
 
 func _build_ui() -> void:
 	var layer := get_node_or_null("MenuUI") as CanvasLayer
@@ -109,6 +29,9 @@ func _build_ui() -> void:
 		layer = CanvasLayer.new()
 		layer.name = "MenuUI"
 		add_child(layer)
+
+	var background := MenuBackground.new()
+	layer.add_child(background)
 
 	_dim = ColorRect.new()
 	_dim.name = "MenuDim"
@@ -141,8 +64,8 @@ func _build_ui() -> void:
 	spacer.custom_minimum_size = Vector2(0.0, 26.0)
 	column.add_child(spacer)
 
-	_first_button = _make_button(column, "LABORATUVARDA SÜR", "lab")
-	_make_button(column, "AÇIK DÜNYADA KEŞFET", "world")
+	_first_button = _make_button(column, "OYNA", "lab")
+	_make_button(column, "KEŞİF", "world")
 	_make_button(column, "NASIL OYNANIR", "help")
 	_make_button(column, "AYARLAR", "settings")
 	_make_button(column, "ÇIKIŞ", "quit")
@@ -246,7 +169,7 @@ func _close_button(parent: Container) -> void:
 func _build_overlays(layer: CanvasLayer) -> void:
 	var help_column := _overlay_panel(layer, "NASIL OYNANIR")
 	_help_panel = help_column.get_parent().get_parent() as PanelContainer
-	UiTheme.make_label(help_column, "W / S           İleri / Geri (fren)\nA / D              Direksiyon\nFare               Kamera\nE                     Araca bin / in, kapı aç\nSpace           El freni\nX                      4WD / 2WD\nL                       Diferansiyel kilidi\nT                       Çekiş kontrolü\nB                       ABS\nG                       Otomatik / manuel vites\nQ / Z             Vites küçült / büyüt\nH                      Onarım     •     F Yakıt\nV                      Hava durumu     •     R Araç sıfırla", 14, UiTheme.COLOR_TEXT)
+	UiTheme.make_label(help_column, "W / S           İleri / Geri (fren)\nA / D              Direksiyon\nFare               Kamera\nC                     Kokpit kamerası\nE                     Araca bin / in, kapı aç\nSpace           El freni\nX                      4WD / 2WD\nL                       Diferansiyel kilidi\nT                       Çekiş kontrolü\nB                       ABS\nK                      Sabit hız\nJ                       Farlar\nG                       Otomatik / manuel vites\nQ / Z             Vites küçült / büyüt\nH                      Onarım     •     F Yakıt\nV                      Hava durumu     •     R Araç sıfırla", 14, UiTheme.COLOR_TEXT)
 	_close_button(help_column)
 
 	var settings_column := _overlay_panel(layer, "AYARLAR")

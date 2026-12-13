@@ -11,6 +11,7 @@ func _initialize() -> void:
     _test_reset_preserves_lifetime_telemetry()
     _test_discovery_reward_restores_fuel_and_reduces_damage()
     _test_service_restores_fuel_and_repairs_damage_over_time()
+    _test_cruise_control_holds_target_speed()
     _test_cornering_consumes_available_traction()
     _test_acceleration_loads_rear_and_braking_loads_front()
     _test_automatic_gearbox_uses_rpm_for_sequential_shift()
@@ -195,6 +196,24 @@ func _test_service_restores_fuel_and_repairs_damage_over_time() -> void:
     _assert_true(dynamics.damage < 0.5 and dynamics.engine_damage < 0.4, "service repairs damage gradually")
     dynamics.service(10.0)
     _assert_true(is_equal_approx(dynamics.fuel, 100.0) and is_zero_approx(dynamics.damage) and is_zero_approx(dynamics.engine_damage), "service eventually restores fuel and clears damage")
+
+func _test_cruise_control_holds_target_speed() -> void:
+    var wheels: Array[Dictionary] = [
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+    ]
+    var dynamics := VehicleDynamics.new()
+    dynamics.gear = 1
+    dynamics.toggle_cruise(50.0)
+    _assert_true(dynamics.cruise_control and is_equal_approx(dynamics.cruise_target_kmh, 50.0), "cruise toggle arms at the current speed")
+    var below := dynamics.step(0.05, 10.0, 10.0, 0.0, 0.0, 0.0, wheels)
+    _assert_true(float(below.get("engine_force", 0.0)) > 0.0, "cruise applies throttle below the target speed")
+    var above := dynamics.step(0.05, 20.0, 20.0, 0.0, 0.0, 0.0, wheels)
+    _assert_true(is_zero_approx(float(above.get("engine_force", 0.0))), "cruise lifts throttle above the target speed")
+    dynamics.toggle_cruise(0.0)
+    _assert_true(not dynamics.cruise_control, "cruise toggle disengages")
 
 func _assert_true(condition: bool, label: String) -> void:
     if condition:

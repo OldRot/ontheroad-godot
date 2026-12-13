@@ -335,6 +335,12 @@ func _run_tests() -> void:
 		_assert_true(steering_spinner != null and is_equal_approx(steering_spinner.rotation.z, -0.4 * 2.4), "steering wheel turns with the steering angle")
 		vehicle.steering = 0.0
 		vehicle.call("set_first_person", false)
+		vehicle.call("set_headlights", true)
+		mode_snapshot = vehicle.call("get_mechanics_snapshot")
+		_assert_true(bool(mode_snapshot.get("headlights", false)), "headlights state toggles on")
+		var headlight_spot := vehicle.get_node_or_null("VehicleVisual/HeadlightSpot_L") as SpotLight3D
+		_assert_true(headlight_spot != null and headlight_spot.visible, "headlight spotlights turn on")
+		vehicle.call("set_headlights", false)
 		await process_frame
 		_assert_true(camera != null and camera.current, "leaving first-person restores the chase camera")
 	_assert_true(vehicle.get_node_or_null("SurfaceSound") != null, "procedural surface audio exists")
@@ -543,9 +549,9 @@ func _run_tests() -> void:
 		root.add_child(menu_scene)
 		await process_frame
 		await create_timer(0.5).timeout
-		var orbit_camera := menu_scene.get_node_or_null("OrbitCamera") as Camera3D
-		_assert_true(orbit_camera != null and orbit_camera.current, "main menu uses an orbiting showcase camera")
-		_assert_true(menu_scene.get_node_or_null("ShowcaseSUV") != null, "main menu shows the showcase SUV")
+		var menu_background := menu_scene.get_node_or_null("MenuUI/MenuBackground")
+		_assert_true(menu_background != null, "main menu draws its own animated background")
+		_assert_true(menu_scene.get_node_or_null("TestArena") == null, "main menu does not borrow the game arena")
 		_assert_true(menu_scene.get_node_or_null("MenuUI") != null, "main menu exposes its UI layer")
 		var menu_buttons := menu_scene.find_children("*", "Button", true, false)
 		_assert_true(menu_buttons.size() >= 5, "main menu exposes navigation buttons")

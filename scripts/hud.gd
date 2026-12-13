@@ -58,11 +58,13 @@ func _process(_delta: float) -> void:
 			float(weather_snapshot.get("wind", 0.0)),
 			roundi(float(weather_snapshot.get("rain", 0.0)) * 100.0),
 		]
-	_status_label.text = "%s • DIFF %s • TC %s • ABS %s\nYAKIT %d%% • HASAR %d%% • %s • %d°" % [
+	var cruise_suffix := " • SABİT HIZ" if bool(snapshot.get("cruise_control", false)) else ""
+	_status_label.text = "%s • DIFF %s • TC %s • ABS %s%s\nYAKIT %d%% • HASAR %d%% • %s • %d°" % [
 		str(snapshot.get("drive_mode", "4WD")),
 		"LOCK" if bool(snapshot.get("diff_lock", false)) else "OPEN",
 		"ON" if bool(snapshot.get("traction_control", true)) else "OFF",
 		"ON" if bool(snapshot.get("abs_active", false)) else "OFF",
+		cruise_suffix,
 		roundi(fuel),
 		roundi(damage * 100.0),
 		surface.to_upper(),

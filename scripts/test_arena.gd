@@ -11,6 +11,7 @@ func _ready() -> void:
 	_add_mud()
 	_add_rocks()
 	_add_trees()
+	_add_grass_tufts()
 	_add_markers()
 
 func _add_ground() -> void:
@@ -110,6 +111,32 @@ func _add_tree(position: Vector3, index: int) -> void:
 		crown.material_override = _tree_material(Color(0.16, 0.34, 0.19).lightened(float(blob_index) * 0.03))
 		crown.add_to_group("weather_tree_mesh")
 		add_child(crown)
+
+func _add_grass_tufts() -> void:
+	var tuft_mesh := SphereMesh.new()
+	tuft_mesh.radius = 0.5
+	tuft_mesh.height = 1.0
+	tuft_mesh.radial_segments = 8
+	tuft_mesh.rings = 4
+	var tuft_materials := [
+		_material(Color(0.20, 0.32, 0.15)),
+		_material(Color(0.27, 0.39, 0.18)),
+		_material(Color(0.17, 0.28, 0.13)),
+	]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242
+	for index in range(90):
+		var x := rng.randf_range(-52.0, 52.0)
+		var z := rng.randf_range(-60.0, 68.0)
+		if absf(x) < 8.5 and z > -50.0 and z < 60.0:
+			continue
+		var tuft := MeshInstance3D.new()
+		tuft.mesh = tuft_mesh
+		tuft.position = Vector3(x, 0.10, z)
+		tuft.scale = Vector3(rng.randf_range(0.7, 1.3), 0.35, rng.randf_range(0.7, 1.3))
+		tuft.rotation.y = rng.randf_range(0.0, TAU)
+		tuft.material_override = tuft_materials[index % tuft_materials.size()]
+		add_child(tuft)
 
 func _add_markers() -> void:
 	var start := MeshInstance3D.new()

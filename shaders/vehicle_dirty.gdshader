@@ -55,4 +55,8 @@ void fragment() {
 	METALLIC = metallic * (1.0 - mask * 0.55) * (1.0 - wetness * 0.28);
 	ROUGHNESS = clamp(roughness + mask * 0.28 + (grime - 0.5) * 0.08 - wetness * 0.22 - droplets * 0.08, 0.10, 1.0);
 	SPECULAR = mix(0.42, 0.68, wetness * (0.45 + upward_mask * 0.55));
+	float fresnel = pow(1.0 - clamp(dot(normalize(VIEW), NORMAL), 0.0, 1.0), 3.0);
+	ALBEDO = mix(ALBEDO, vec3(0.55, 0.62, 0.72), fresnel * 0.16 * (1.0 - mask));
+	float sparkle = step(0.997, hash31(floor(local_position * 220.0))) * fresnel;
+	ALBEDO += sparkle * 0.30;
 }

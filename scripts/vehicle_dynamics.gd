@@ -32,6 +32,8 @@ var engine_damage := 0.0
 var odometer := 0.0
 var trip_distance := 0.0
 var traction_control := true
+var cruise_control := false
+var cruise_target_kmh := 0.0
 var diff_lock := false
 var gearbox_mode := "AUTO"
 var last_collision_force := 0.0
@@ -63,6 +65,9 @@ func step(
     steering_input: float,
     wheel_snapshots: Array[Dictionary]
 ) -> Dictionary:
+    if cruise_control and reverse_input <= 0.0:
+        var cruise_error := cruise_target_kmh - absf(forward_speed_mps) * 3.6
+        throttle = maxf(throttle, clampf(cruise_error / 15.0, 0.0, 1.0))
     odometer += speed_mps * delta
     trip_distance += speed_mps * delta
     if fuel > 0.0 and throttle > 0.0:
@@ -264,6 +269,11 @@ func repair_vehicle(wheel_states: Array) -> void:
     for wheel_state in wheel_states:
         wheel_state.repair()
 
+func toggle_cruise(current_speed_kmh: float) -> void:
+    cruise_control = not cruise_control
+    if cruise_control:
+        cruise_target_kmh = maxf(current_speed_kmh, 20.0)
+
 func refuel_vehicle() -> void:
     fuel = MAX_FUEL
 
@@ -287,6 +297,8 @@ func reset() -> void:
     engine_damage = 0.0
     trip_distance = 0.0
     traction_control = true
+    cruise_control = false
+    cruise_target_kmh = 0.0
     diff_lock = false
     gearbox_mode = "AUTO"
     last_collision_force = 0.0
@@ -340,4 +352,6 @@ func get_snapshot(speed_kmh: float, current_surface: String) -> Dictionary:
         "max_wheel_slip": max_wheel_slip,
         "shift_count": shift_count,
         "reset_count": reset_count,
+        "cruise_control": cruise_control,
+        "cruise_speed_kmh": cruise_target_kmh,
     }

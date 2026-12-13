@@ -33,6 +33,8 @@ var _occupant_seat := ""
 var _fp_camera: Camera3D
 var _steering_spinner: Node3D
 var _first_person := false
+var _headlights_on := false
+var _headlight_spots: Array[SpotLight3D] = []
 var _weather_system: WeatherSystem
 
 func _ready() -> void:
@@ -128,7 +130,9 @@ func get_wheel_states() -> Array[Dictionary]:
 	return snapshots
 
 func get_mechanics_snapshot() -> Dictionary:
-	return _mechanics.get_snapshot(linear_velocity.length() * 3.6, _current_surface)
+	var snapshot := _mechanics.get_snapshot(linear_velocity.length() * 3.6, _current_surface)
+	snapshot["headlights"] = _headlights_on
+	return snapshot
 
 func get_surface_type() -> String:
 	return _current_surface
@@ -381,6 +385,18 @@ func _build_cockpit() -> void:
 		part.position = spec[1]
 		part.material_override = spec[2]
 		mirror_pivot.add_child(part)
+	for spot_x in [-0.93, 0.93]:
+		var spot := SpotLight3D.new()
+		spot.name = "HeadlightSpot_L" if spot_x < 0.0 else "HeadlightSpot_R"
+		spot.position = Vector3(spot_x, 0.44, 2.95)
+		spot.rotation_degrees = Vector3(-7.0, 180.0, 0.0)
+		spot.light_color = Color(1.0, 0.88, 0.66)
+		spot.light_energy = 3.5
+		spot.spot_range = 32.0
+		spot.spot_angle = 24.0
+		spot.visible = false
+		_visual.add_child(spot)
+		_headlight_spots.append(spot)
 	_fp_camera = Camera3D.new()
 	_fp_camera.name = "DriverCamera"
 	_fp_camera.position = Vector3(-0.55, 1.02, 0.70)
@@ -390,6 +406,11 @@ func _build_cockpit() -> void:
 	_fp_camera.fov = 78.0
 	_fp_camera.current = false
 	add_child(_fp_camera)
+
+func set_headlights(on: bool) -> void:
+	_headlights_on = on
+	for spot in _headlight_spots:
+		spot.visible = on
 
 func set_first_person(on: bool) -> void:
 	_first_person = on
@@ -580,6 +601,10 @@ func _handle_vehicle_modes() -> void:
 		_mechanics.traction_control = not _mechanics.traction_control
 	if Input.is_action_just_pressed("toggle_abs"):
 		_mechanics.abs_enabled = not _mechanics.abs_enabled
+	if Input.is_action_just_pressed("toggle_cruise"):
+		_mechanics.toggle_cruise(linear_velocity.length() * 3.6)
+	if Input.is_action_just_pressed("toggle_lights"):
+		set_headlights(not _headlights_on)
 	if Input.is_action_just_pressed("toggle_gearbox_mode"):
 		_mechanics.gearbox_mode = "MANUAL" if _mechanics.gearbox_mode == "AUTO" else "AUTO"
 	if Input.is_action_just_pressed("shift_up"):

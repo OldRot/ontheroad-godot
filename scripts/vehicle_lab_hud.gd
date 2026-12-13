@@ -25,11 +25,13 @@ func _process(_delta: float) -> void:
 	var gear_text := "R" if gear < 0 else ("N" if gear == 0 else str(gear))
 	if _speedometer != null:
 		_speedometer.set_values(float(vehicle_snapshot.get("speed_kmh", 0.0)), float(vehicle_snapshot.get("engine_rpm", 0.0)), gear_text, _vehicle.is_handbrake_engaged())
-	_status_label.text = "%s  •  %s  •  TC %s  •  DIFF %s" % [
+	_status_label.text = "%s  •  %s  •  TC %s  •  DIFF %s  •  CRZ %s  •  FAR %s" % [
 		str(vehicle_snapshot.get("surface", "grass")).to_upper(),
 		str(vehicle_snapshot.get("drive_mode", "4WD")),
 		"ON" if bool(vehicle_snapshot.get("traction_control", true)) else "OFF",
 		"LOCK" if bool(vehicle_snapshot.get("diff_lock", false)) else "OPEN",
+		("ON %.0f" % float(vehicle_snapshot.get("cruise_speed_kmh", 0.0))) if bool(vehicle_snapshot.get("cruise_control", false)) else "OFF",
+		"ON" if bool(vehicle_snapshot.get("headlights", false)) else "OFF",
 	]
 	var load_transfer := float(vehicle_snapshot.get("load_transfer", 0.0))
 	var transfer_direction := "NEUTRAL"
