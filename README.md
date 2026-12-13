@@ -15,7 +15,7 @@ Ağır, hafifçe kayan bir SUV'un; inanılır süspansiyon, çekiş kaybı ve ar
 - **Sahne bağımsız araç modeli** — 6 ileri otomatik/manuel şanzıman (RPM eşikli, histerezisli), motor tork eğrisi, çekiş kontrolü, ABS, diferansiyel kilidi, 4WD/2WD, yakıt tüketimi, hasar ve motor sıcaklığı
 - **Lastik simülasyonu** — Yüzeye göre grip, basınç, kat edilen mesafeye göre aşınma, kayma oranı, sıcaklık, çamur birikimi ve bağımsız patlaklar
 - **Dört yüzey:** asfalt / çim / çamur / kaya — her biri farklı tutuş, yuvarlanma direnci ve çamur oranıyla
-- **Açık dünya keşfi** — 8 landmark, ödüllü keşif sistemi, aktif hedef yönlendirmesi ve dairesel mini harita
+- **Açık dünya** — 4 km kesintisiz arazi, yollar, tepeler, gölet, ormanlar ve kamp/istasyon servis noktaları; görev/hedef sistemi yok, serbest sürüş
 - **Dinamik hava ve gün döngüsü** — Güneş, yağmur, kar, fırtına, sis ve şimşek; gece/gündüz geçişi zemin ıslaklığını ve tutuşu etkiler
 - **1. şahıs kokpit kamerası (C)** — Dönen direksiyon simidi, torpido ve dikiz aynasıyla sürücü gözünden bakış
 - **Canlı kapılar** — İki yan kapı + üstten açılır bagaj; yedek lastik bagaj kapağıyla birlikte hareket eder
@@ -106,7 +106,7 @@ scripts/
   chase_camera.gd       Takip kamerası (hızla açılan FOV + mesafe)
   player_character.gd   Yaya modu, araca binme/inme, 1. şahıs yaya kamerası
   open_world_*.gd       Açık dünya arazisi, harita, denetleyici
-  exploration_system.gd Landmark keşfi ve ödüller
+  exploration_system.gd (kütüphane modeli; oyunda hedef sistemi yok)
   weather_system.gd     Hava durumu, şimşek, yağış, sis, gün döngüsü
   vehicle_doors.gd      Kapı menteşe/animasyon sistemi (5 panel)
   vehicle_asset_visual.gd  GLB gövde/teker görselleri + kir/çamur shader'ları

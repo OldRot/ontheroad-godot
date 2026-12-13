@@ -6,11 +6,6 @@ var _weather_label: Label
 var _weather: WeatherSystem
 var _help_label: Label
 var _interaction_label: Label
-var _exploration_label: Label
-var _exploration_target_label: Label
-var _exploration_event_label: Label
-var _discovery_event_visible_until_msec := 0
-var _visible_discovery_event_id := ""
 var _minimap: Minimap
 var _touch_controls: TouchControls
 var _world: OpenWorldController
@@ -92,66 +87,7 @@ func _process(_delta: float) -> void:
 		var world_snapshot := _world.get_world_snapshot()
 		if _minimap != null:
 			_minimap.set_world_snapshot(world_snapshot)
-		var exploration := _world.get_exploration_snapshot()
-		var nearest_name := _get_landmark_name(str(exploration.get("nearest_landmark", "")), world_snapshot)
-		_exploration_label.text = "KEŞİF %d%% (%d/%d)\nYAKIN: %s • %dm • %d°" % [
-			roundi(float(exploration.get("discovery_percent", 0.0))),
-			int(exploration.get("discovered_count", 0)),
-			int(exploration.get("total_count", 0)),
-			nearest_name,
-			roundi(float(exploration.get("nearest_distance", 0.0))),
-			roundi(float(exploration.get("nearest_bearing_degrees", 0.0))),
-		]
-		if _exploration_target_label != null:
-			var target_name := str(exploration.get("active_target_name", ""))
-			if target_name.is_empty():
-				_exploration_target_label.text = "HEDEF: Tüm noktalar keşfedildi"
-			else:
-				_exploration_target_label.text = "HEDEF: %s • %.0f m • %s" % [
-					target_name,
-					float(exploration.get("active_target_distance", 0.0)),
-					_compass_direction(float(exploration.get("active_target_bearing_degrees", 0.0))),
-				]
-		if _exploration_event_label != null:
-			var discovery_event: Dictionary = exploration.get("last_event", {})
-			var discovery_event_id := str(discovery_event.get("landmark_id", ""))
-			if discovery_event_id != _visible_discovery_event_id:
-				_visible_discovery_event_id = discovery_event_id
-				_discovery_event_visible_until_msec = Time.get_ticks_msec() + 5000
-			if discovery_event.is_empty() or Time.get_ticks_msec() >= _discovery_event_visible_until_msec:
-				_exploration_event_label.text = ""
-			else:
-				var reward: Dictionary = discovery_event.get("reward", {})
-				_exploration_event_label.text = "%s  (+%.0f yakıt, +%d%% onarım)" % [
-					str(discovery_event.get("message", "Yeni keşif!")),
-					float(reward.get("fuel", 0.0)),
-					int(round(float(reward.get("damage", 0.0)) * 100.0)),
-				]
-			_exploration_event_label.visible = not _exploration_event_label.text.is_empty()
 
-func _get_landmark_name(landmark_id: String, world_snapshot: Dictionary) -> String:
-	for landmark in world_snapshot.get("landmarks", []):
-		if str(landmark.get("id", "")) == landmark_id:
-			return str(landmark.get("name", "Bilinmeyen Nokta"))
-	return "—"
-
-func _compass_direction(bearing_degrees: float) -> String:
-	var normalized := fmod(bearing_degrees + 360.0, 360.0)
-	if normalized < 22.5 or normalized >= 337.5:
-		return "Kuzey"
-	if normalized < 67.5:
-		return "Kuzeydoğu"
-	if normalized < 112.5:
-		return "Doğu"
-	if normalized < 157.5:
-		return "Güneydoğu"
-	if normalized < 202.5:
-		return "Güney"
-	if normalized < 247.5:
-		return "Güneybatı"
-	if normalized < 292.5:
-		return "Batı"
-	return "Kuzeybatı"
 
 func _build_hud() -> void:
 	# Sağ üst: ince durum şeridi (saat/hava + araç parametreleri)
@@ -159,14 +95,6 @@ func _build_hud() -> void:
 	_weather_label = UiTheme.make_label(status_chip, "08:00 • DAY • WIND 0.4 • RAIN 0%", 12, UiTheme.COLOR_TEXT)
 	_status_label = UiTheme.make_label(status_chip, "4WD • DIFF OPEN • TC ON • ABS ON", 11, UiTheme.COLOR_MUTED)
 
-	# Üst orta: keşif hedefi (ince panel)
-	var objective := UiTheme.panel_column(self, Vector2(460.0, 14.0), 360.0, UiTheme.COLOR_ACCENT)
-	_exploration_target_label = UiTheme.make_label(objective, "HEDEF: —", 15, UiTheme.COLOR_ACCENT)
-	_exploration_target_label.name = "ExplorationTargetLabel"
-	_exploration_event_label = UiTheme.make_label(objective, "", 13, UiTheme.COLOR_GOOD)
-	_exploration_event_label.name = "ExplorationEventLabel"
-	_exploration_event_label.visible = false
-	_exploration_label = UiTheme.make_label(objective, "KEŞİF 0%", 11, UiTheme.COLOR_MUTED)
 
 	# Sağ alt: gösterge paneli (hız halkası + RPM yayı + vites)
 	_speedometer = Speedometer.new()

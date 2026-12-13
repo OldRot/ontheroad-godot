@@ -70,11 +70,7 @@ func _run_tests() -> void:
 		_assert_true(high_body != null and high_body.visible and not lod_body.visible, "high-detail body restores near camera")
 	var hud := scene.get_node_or_null("HUD")
 	var exploration_target_labels := hud.find_children("ExplorationTargetLabel", "Label", true, false) if hud != null else []
-	_assert_true(exploration_target_labels.size() == 1, "HUD exposes a stable exploration target label")
-	if exploration_target_labels.size() == 1:
-		var exploration_target_text := str((exploration_target_labels[0] as Label).text)
-		_assert_true(exploration_target_text.contains("HEDEF:"), "HUD displays the active exploration target")
-		_assert_true(not exploration_target_text.contains("HEDEF: —"), "HUD active exploration target is populated")
+	_assert_true(exploration_target_labels.is_empty(), "HUD shows no quest objective labels")
 	var camera: Camera3D = scene.get_node_or_null("ChaseCamera")
 	_assert_true(camera != null and camera.current, "chase camera is current")
 	if camera != null:
@@ -178,18 +174,7 @@ func _run_tests() -> void:
 	var open_world_controller := scene.get_tree().get_first_node_in_group("open_world_controller")
 	_assert_true(open_world_controller != null, "open world controller is registered")
 	if open_world_controller != null:
-		var mechanics := vehicle.get("_mechanics") as VehicleDynamics
-		mechanics.fuel = 50.0
-		mechanics.damage = 0.5
-		mechanics.engine_damage = 0.5
-		open_world_controller.call("_apply_discovery_event", {
-			"type": "discovery",
-			"reward": {"fuel": 10.0, "damage": 0.2},
-		})
-		var rewarded_snapshot: Dictionary = vehicle.call("get_mechanics_snapshot")
-		_assert_true(is_equal_approx(float(rewarded_snapshot.get("fuel", 0.0)), 60.0), "discovery controller reward restores vehicle fuel")
-		_assert_true(is_equal_approx(float(rewarded_snapshot.get("damage", 1.0)), 0.3), "discovery controller reward reduces vehicle damage")
-		_assert_true(is_equal_approx(float(rewarded_snapshot.get("engine_damage", 1.0)), 0.3), "discovery controller reward reduces engine damage")
+		_assert_true(not open_world_controller.has_method("_apply_discovery_event"), "open world has no discovery reward handler")
 
 	await _press_keys_for(["X"], 0.1)
 	var mode_snapshot: Dictionary = vehicle.call("get_mechanics_snapshot")

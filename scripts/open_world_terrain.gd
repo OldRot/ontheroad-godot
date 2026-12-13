@@ -28,7 +28,6 @@ func _ready() -> void:
 	_add_world_ground()
 	_add_road_network()
 	_add_road_dashes()
-	_add_biomes()
 	_add_hills()
 	_add_pond()
 	_add_landmark_structures()
@@ -51,14 +50,6 @@ func _add_road_network() -> void:
 	_add_road(Vector3(92.0, 0.095, 54.0), Vector2(250.0, 12.0))
 	_add_road(Vector3(-130.0, 0.1, 64.0), Vector2(230.0, 10.0))
 	_add_road(Vector3(30.0, 0.105, 138.0), Vector2(10.0, 170.0))
-
-func _add_biomes() -> void:
-	_add_surface_box(Vector3(118.0, 0.10, 58.0), Vector3(62.0, 0.18, 48.0), Color(0.18, 0.42, 0.46), "BlueMeadow", "grass")
-	_add_surface_box(Vector3(-132.0, 0.12, 74.0), Vector3(72.0, 0.22, 38.0), Color(0.42, 0.18, 0.12), "RedCanyon", "mud")
-	_add_surface_box(Vector3(-92.0, 0.16, -74.0), Vector3(34.0, 0.30, 34.0), Color(0.32, 0.30, 0.27), "SunkenTowerGround", "rock")
-	_add_surface_box(Vector3(162.0, 0.14, -12.0), Vector3(48.0, 0.24, 28.0), Color(0.48, 0.38, 0.20), "DryRiver", "rock")
-	_add_surface_box(Vector3(-58.0, 0.12, 152.0), Vector3(52.0, 0.20, 42.0), Color(0.25, 0.31, 0.20), "ForestVillage", "grass")
-	_add_surface_box(Vector3(88.0, 0.13, -82.0), Vector3(40.0, 0.22, 34.0), Color(0.38, 0.34, 0.22), "CampGround", "grass")
 
 func _add_landmark_structures() -> void:
 	_add_antenna_site()
@@ -193,7 +184,7 @@ func _add_pond() -> void:
 	mud_mesh.height = 0.08
 	mud_mesh.radial_segments = 24
 	mud_ring.mesh = mud_mesh
-	mud_ring.position = Vector3(104.0, 0.20, 72.0)
+	mud_ring.position = Vector3(104.0, -0.28, 72.0)
 	mud_ring.material_override = _surface_material(Color(0.30, 0.22, 0.14), "mud")
 	add_child(mud_ring)
 	var water_mat := StandardMaterial3D.new()
@@ -207,7 +198,7 @@ func _add_pond() -> void:
 	pond_mesh.height = 0.12
 	pond_mesh.radial_segments = 24
 	pond.mesh = pond_mesh
-	pond.position = Vector3(104.0, 0.24, 72.0)
+	pond.position = Vector3(104.0, -0.22, 72.0)
 	pond.material_override = water_mat
 	add_child(pond)
 

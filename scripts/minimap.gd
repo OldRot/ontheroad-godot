@@ -30,28 +30,7 @@ func _draw() -> void:
 	if _snapshot.is_empty():
 		return
 	var explorer: Vector3 = _snapshot.get("explorer_position", Vector3.ZERO)
-	for landmark in _snapshot.get("landmarks", []):
-		var position: Vector3 = landmark.get("position", Vector3.ZERO)
-		var map_point := _world_to_map(position)
-		var discovered := bool(landmark.get("discovered", false))
-		var active_target := bool(landmark.get("active_target", false))
-		var color := UiTheme.COLOR_GOOD if discovered else Color(0.62, 0.69, 0.73, 0.80)
-		if active_target:
-			color = UiTheme.COLOR_ACCENT
-		var dist := map_point.distance_to(center)
-		if dist > radius - 6.0:
-			if active_target:
-				var edge_point := center + (map_point - center).normalized() * (radius - 9.0)
-				draw_circle(edge_point, 5.0, color)
-				draw_arc(edge_point, 8.5, 0.0, TAU, 20, Color(color, 0.7), 1.5, true)
-			continue
-		draw_circle(map_point, 5.5 if active_target else (4.5 if discovered else 3.0), color)
-		if discovered:
-			draw_arc(map_point, 7.5, 0.0, TAU, 16, Color(color, 0.55), 1.0, true)
-		if active_target:
-			var pulse := 11.0 + sin(Time.get_ticks_msec() * 0.005) * 2.0
-			draw_arc(map_point, pulse, 0.0, TAU, 24, Color(color, 0.85), 2.0, true)
-			draw_arc(map_point, pulse + 5.0, 0.0, TAU, 24, Color(color, 0.30), 1.0, true)
+	# No region/objective markers: the minimap is a plain compass.
 	var arrow := PackedVector2Array([
 		center + Vector2(0.0, -8.0),
 		center + Vector2(5.0, 6.0),
