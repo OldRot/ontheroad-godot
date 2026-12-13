@@ -41,7 +41,7 @@ static func panel_column(parent: Node, position: Vector2, width: float, border_c
 	margin.add_child(column)
 	return column
 
-static func make_label(parent: Control, text: String, font_size: int, color: Color = COLOR_TEXT) -> Label:
+static func make_label(parent: Node, text: String, font_size: int, color: Color = COLOR_TEXT) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.add_theme_font_size_override("font_size", font_size)
@@ -49,7 +49,7 @@ static func make_label(parent: Control, text: String, font_size: int, color: Col
 	parent.add_child(label)
 	return label
 
-static func separator(parent: Control, color: Color = COLOR_BORDER) -> HSeparator:
+static func separator(parent: Node, color: Color = COLOR_BORDER) -> HSeparator:
 	var separator := HSeparator.new()
 	var line := StyleBoxLine.new()
 	line.color = Color(color, 0.45)

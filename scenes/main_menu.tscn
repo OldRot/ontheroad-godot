@@ -1,0 +1,58 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/main_menu.gd" id="1_menu"]
+[ext_resource type="Script" path="res://scripts/test_arena.gd" id="2_arena"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_menu"]
+sky_top_color = Color(0.16, 0.30, 0.55, 1)
+sky_horizon_color = Color(0.96, 0.68, 0.42, 1)
+sky_curve = 0.22
+ground_bottom_color = Color(0.10, 0.09, 0.08, 1)
+ground_horizon_color = Color(0.55, 0.42, 0.32, 1)
+sun_angle_max = 18.0
+sun_curve = 0.06
+
+[sub_resource type="Sky" id="Sky_menu"]
+sky_material = SubResource("ProceduralSkyMaterial_menu")
+
+[sub_resource type="Environment" id="Environment_menu"]
+background_mode = 2
+sky = SubResource("Sky_menu")
+ambient_light_source = 3
+ambient_light_energy = 0.55
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.88, 0.68, 0.50, 1)
+fog_density = 0.004
+fog_sky_affect = 0.35
+adjustment_enabled = true
+adjustment_contrast = 1.06
+adjustment_saturation = 1.14
+
+[node name="MainMenu" type="Node3D"]
+script = ExtResource("1_menu")
+
+[node name="TestArena" type="Node3D" parent="."]
+script = ExtResource("2_arena")
+
+[node name="OrbitCamera" type="Camera3D" parent="."]
+transform = Transform3D(0.8, 0, 0.6, 0, 1, 0, -0.6, 0, 0.8, 7, 4.2, 27)
+current = true
+fov = 55.0
+far = 400.0
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_menu")
+
+[node name="SunLight" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-18, -38, 0)
+light_color = Color(1, 0.82, 0.60, 1)
+light_energy = 1.08
+shadow_enabled = true
+
+[node name="FillLight" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-30, 140, 0)
+light_color = Color(0.60, 0.75, 1, 1)
+light_energy = 0.30
+
+[node name="MenuUI" type="CanvasLayer" parent="."]

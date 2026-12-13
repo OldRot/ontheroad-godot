@@ -34,7 +34,7 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(_target):
 		return
 	var speed := _target.linear_velocity.length()
-	var desired_distance := BASE_DISTANCE + minf(speed * SPEED_DISTANCE_GAIN, 2.5)
+	var desired_distance := (BASE_DISTANCE + minf(speed * SPEED_DISTANCE_GAIN, 2.5)) * GameSettings.camera_distance_multiplier
 	var yaw: float = _target.global_rotation.y + _target.get_camera_yaw()
 	var pitch: float = _target.get_camera_pitch()
 	var offset := Vector3(

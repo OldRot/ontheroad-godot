@@ -18,7 +18,7 @@ func _run_tests() -> void:
 	root.add_child(scene)
 	await process_frame
 	await create_timer(1.0).timeout
-	_assert_true(str(ProjectSettings.get_setting("application/run/main_scene", "")) == "res://scenes/vehicle_lab.tscn", "vehicle laboratory is the default main scene")
+	_assert_true(str(ProjectSettings.get_setting("application/run/main_scene", "")) == "res://scenes/main_menu.tscn", "main menu is the default main scene")
 	_assert_true(scene.get_node_or_null("TestArena") == null, "open-world scene excludes the controlled vehicle test arena")
 	_assert_true(scene.get_node_or_null("OpenWorldTerrain") != null, "open-world scene keeps its dedicated terrain")
 	var terrain := scene.get_node_or_null("OpenWorldTerrain")
@@ -488,6 +488,22 @@ func _run_tests() -> void:
 		_assert_true(lab_snapshot.has("run_time"), "vehicle laboratory exposes run timing")
 		_assert_true(lab_snapshot.has("wheel_states"), "vehicle laboratory exposes per-wheel telemetry")
 		lab_scene.queue_free()
+		await process_frame
+
+	var menu_packed_scene: PackedScene = load("res://scenes/main_menu.tscn")
+	_assert_true(menu_packed_scene != null, "main menu scene loads")
+	if menu_packed_scene != null:
+		var menu_scene := menu_packed_scene.instantiate()
+		root.add_child(menu_scene)
+		await process_frame
+		await create_timer(0.5).timeout
+		var orbit_camera := menu_scene.get_node_or_null("OrbitCamera") as Camera3D
+		_assert_true(orbit_camera != null and orbit_camera.current, "main menu uses an orbiting showcase camera")
+		_assert_true(menu_scene.get_node_or_null("ShowcaseSUV") != null, "main menu shows the showcase SUV")
+		_assert_true(menu_scene.get_node_or_null("MenuUI") != null, "main menu exposes its UI layer")
+		var menu_buttons := menu_scene.find_children("*", "Button", true, false)
+		_assert_true(menu_buttons.size() >= 5, "main menu exposes navigation buttons")
+		menu_scene.queue_free()
 		await process_frame
 
 func _mouse_motion_event(relative_x: float, relative_y: float) -> InputEventMouseMotion:
