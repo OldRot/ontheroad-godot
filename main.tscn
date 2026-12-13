@@ -1,0 +1,36 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/weather_system.gd" id="2_weather"]
+[ext_resource type="Script" path="res://scripts/suv.gd" id="4_suv"]
+[ext_resource type="Script" path="res://scripts/chase_camera.gd" id="5_camera"]
+[ext_resource type="Script" path="res://scripts/player_character.gd" id="6_player"]
+[ext_resource type="Script" path="res://scripts/hud.gd" id="7_hud"]
+[ext_resource type="Script" path="res://scripts/open_world_terrain.gd" id="8_world_terrain"]
+[ext_resource type="Script" path="res://scripts/open_world_controller.gd" id="9_world_controller"]
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="WeatherSystem" type="Node3D" parent="."]
+script = ExtResource("2_weather")
+
+[node name="OpenWorldTerrain" type="Node3D" parent="."]
+script = ExtResource("8_world_terrain")
+
+[node name="OpenWorldController" type="Node3D" parent="."]
+script = ExtResource("9_world_controller")
+
+[node name="SUV" type="VehicleBody3D" parent="." groups=["vehicle"]]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 1.5, 24)
+script = ExtResource("4_suv")
+
+[node name="ChaseCamera" type="Camera3D" parent="."]
+script = ExtResource("5_camera")
+
+[node name="Player" type="CharacterBody3D" parent="."]
+script = ExtResource("6_player")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("7_hud")
+

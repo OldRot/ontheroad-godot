@@ -1,0 +1,40 @@
+{
+  "asset_family": "offroad_suv",
+  "assets": [
+    {
+      "id": "offroad_suv_body_high",
+      "kind": "production_mesh",
+      "state": "generated",
+      "source": {"kind": "procedural_dcc", "tool": "Blender 5.3", "script": "tools/build_offroad_vehicle.py"},
+      "license": "project-owned procedural asset",
+      "format": "glb",
+      "units": "metres",
+      "pivot": "vehicle_root_origin",
+      "materials": ["BodyPaint", "ArmorPanel", "RawMetal", "SmokedGlass", "Headlight", "Taillight", "AmberBeacon"],
+      "notes": "High-detail procedural off-road body with continuous lower tub, boolean-cut wheel wells, fixed body seams, three side doors per side, split tailgates, external accessory meshes and independent moving door pivots."
+    },
+    {
+      "id": "offroad_suv_body_lod",
+      "kind": "production_lod",
+      "state": "generated",
+      "source": {"kind": "procedural_dcc", "tool": "Blender 5.3", "script": "tools/build_offroad_vehicle.py"},
+      "license": "project-owned procedural asset",
+      "format": "glb",
+      "units": "metres",
+      "pivot": "vehicle_root_origin",
+      "notes": "Reduced accessory body for distant/mobile rendering."
+    },
+    {
+      "id": "offroad_suv_wheel",
+      "kind": "production_mesh",
+      "state": "generated",
+      "source": {"kind": "procedural_dcc", "tool": "Blender 5.3", "script": "tools/build_offroad_vehicle.py"},
+      "license": "project-owned procedural asset",
+      "format": "glb",
+      "units": "metres",
+      "pivot": "wheel_center",
+      "materials": ["TireRubber", "TireTread", "TireSidewall", "OffRoadRim", "RawMetal", "GalvanizedMetal"],
+      "notes": "Reusable staggered mud-terrain wheel with thick sidewall, reinforced six-spoke rim, hub cap and bolts. Centred pivot; 0.66 m physics radius. Supports per-wheel procedural mud accumulation in Godot."
+    }
+  ]
+}

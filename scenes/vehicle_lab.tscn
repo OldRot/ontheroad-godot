@@ -1,0 +1,65 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicle_lab.gd" id="1_lab"]
+[ext_resource type="Script" path="res://scripts/test_arena.gd" id="2_arena"]
+[ext_resource type="Script" path="res://scripts/suv.gd" id="3_suv"]
+[ext_resource type="Script" path="res://scripts/chase_camera.gd" id="4_camera"]
+[ext_resource type="Script" path="res://scripts/player_character.gd" id="5_player"]
+[ext_resource type="Script" path="res://scripts/vehicle_lab_hud.gd" id="6_lab_hud"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_lab"]
+sky_top_color = Color(0.28, 0.45, 0.68, 1)
+sun_angle_max = 5.0
+sun_curve = 0.06
+sky_horizon_color = Color(0.72, 0.76, 0.74, 1)
+ground_bottom_color = Color(0.12, 0.13, 0.11, 1)
+ground_horizon_color = Color(0.48, 0.48, 0.42, 1)
+
+[sub_resource type="Sky" id="Sky_lab"]
+sky_material = SubResource("ProceduralSkyMaterial_lab")
+
+[sub_resource type="Environment" id="Environment_lab"]
+background_mode = 2
+sky = SubResource("Sky_lab")
+ambient_light_source = 3
+ambient_light_energy = 0.55
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.72, 0.74, 0.78, 1)
+fog_density = 0.004
+fog_sky_affect = 0.3
+adjustment_enabled = true
+adjustment_contrast = 1.06
+adjustment_saturation = 1.12
+
+[node name="VehicleLab" type="Node3D"]
+script = ExtResource("1_lab")
+
+[node name="TestArena" type="Node3D" parent="."]
+script = ExtResource("2_arena")
+
+[node name="SUV" type="VehicleBody3D" parent="." groups=["vehicle"]]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 1.5, 24)
+script = ExtResource("3_suv")
+
+[node name="ChaseCamera" type="Camera3D" parent="."]
+script = ExtResource("4_camera")
+
+[node name="Player" type="CharacterBody3D" parent="."]
+script = ExtResource("5_player")
+
+[node name="VehicleLabHUD" type="CanvasLayer" parent="."]
+script = ExtResource("6_lab_hud")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_lab")
+
+[node name="SunLight" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-55, -35, 0)
+light_energy = 1.15
+shadow_enabled = true
+shadow_blur = 1.4
+
+[node name="FillLight" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-28, 145, 0)
+light_energy = 0.28
