@@ -35,6 +35,9 @@ var _steering_spinner: Node3D
 var _first_person := false
 var _headlights_on := false
 var _headlight_spots: Array[SpotLight3D] = []
+var _speed_needle: Node3D
+var _rpm_needle: Node3D
+var _fuel_needle: Node3D
 var _weather_system: WeatherSystem
 
 func _ready() -> void:
@@ -323,6 +326,7 @@ func _process(_delta: float) -> void:
 		_visual.set_lod(camera.global_position.distance_to(global_position) >= 38.0)
 	if _steering_spinner != null:
 		_steering_spinner.rotation.z = -steering * 2.4
+	_update_gauges()
 	if _fp_camera != null:
 		_fp_camera.rotation = Vector3(clampf(_camera_pitch + 0.02, -0.35, 0.45), PI - _camera_yaw, 0.0)
 
@@ -372,6 +376,37 @@ func _build_cockpit() -> void:
 	hub.rotation.x = PI * 0.5
 	hub.material_override = chrome
 	_steering_spinner.add_child(hub)
+	_build_gauge_cluster(plastic, chrome)
+	var screen_frame := MeshInstance3D.new()
+	var screen_frame_mesh := BoxMesh.new()
+	screen_frame_mesh.size = Vector3(0.44, 0.24, 0.02)
+	screen_frame.mesh = screen_frame_mesh
+	screen_frame.position = Vector3(0.28, 0.84, 1.30)
+	screen_frame.rotation.x = -0.42
+	screen_frame.material_override = chrome
+	_visual.add_child(screen_frame)
+	var screen_mat := StandardMaterial3D.new()
+	screen_mat.albedo_color = Color(0.04, 0.08, 0.12)
+	screen_mat.emission_enabled = true
+	screen_mat.emission = Color(0.20, 0.40, 0.55)
+	screen_mat.emission_energy_multiplier = 0.6
+	var screen := MeshInstance3D.new()
+	var screen_mesh := BoxMesh.new()
+	screen_mesh.size = Vector3(0.40, 0.20, 0.012)
+	screen.mesh = screen_mesh
+	screen.position = Vector3(0.28, 0.845, 1.285)
+	screen.rotation.x = -0.42
+	screen.material_override = screen_mat
+	_visual.add_child(screen)
+	for vent_x in [-0.85, 0.85]:
+		var vent := MeshInstance3D.new()
+		var vent_mesh := BoxMesh.new()
+		vent_mesh.size = Vector3(0.22, 0.07, 0.02)
+		vent.mesh = vent_mesh
+		vent.position = Vector3(vent_x, 0.58, 1.08)
+		vent.rotation.x = -0.42
+		vent.material_override = plastic
+		_visual.add_child(vent)
 	var mirror_pivot := Node3D.new()
 	mirror_pivot.name = "RearViewMirror"
 	mirror_pivot.position = Vector3(-0.15, 1.32, 1.42)
@@ -406,6 +441,115 @@ func _build_cockpit() -> void:
 	_fp_camera.fov = 78.0
 	_fp_camera.current = false
 	add_child(_fp_camera)
+
+func _update_gauges() -> void:
+	if _speed_needle != null:
+		var speed_fraction := clampf(linear_velocity.length() * 3.6 / 240.0, 0.0, 1.0)
+		_speed_needle.rotation.z = lerpf(-2.35, 2.35, speed_fraction)
+	if _rpm_needle != null:
+		var rpm_fraction := clampf(_mechanics.engine_rpm / 4200.0, 0.0, 1.0)
+		_rpm_needle.rotation.z = lerpf(-2.35, 2.35, rpm_fraction)
+	if _fuel_needle != null:
+		_fuel_needle.rotation.z = lerpf(-1.2, 1.2, clampf(_mechanics.fuel / 100.0, 0.0, 1.0))
+
+func _build_gauge_cluster(plastic: Material, chrome: Material) -> void:
+	var face_mat := StandardMaterial3D.new()
+	face_mat.albedo_color = Color(0.05, 0.07, 0.10)
+	face_mat.emission_enabled = true
+	face_mat.emission = Color(0.30, 0.45, 0.60)
+	face_mat.emission_energy_multiplier = 0.35
+	var white_mat := StandardMaterial3D.new()
+	white_mat.albedo_color = Color(0.92, 0.94, 0.96)
+	white_mat.emission_enabled = true
+	white_mat.emission = Color(0.9, 0.92, 0.95)
+	white_mat.emission_energy_multiplier = 0.5
+	var red_mat := StandardMaterial3D.new()
+	red_mat.albedo_color = Color(0.85, 0.25, 0.12)
+	red_mat.emission_enabled = true
+	red_mat.emission = Color(0.85, 0.25, 0.12)
+	red_mat.emission_energy_multiplier = 0.5
+	var amber_mat := StandardMaterial3D.new()
+	amber_mat.albedo_color = Color(0.95, 0.65, 0.20)
+	amber_mat.emission_enabled = true
+	amber_mat.emission = Color(0.95, 0.65, 0.20)
+	amber_mat.emission_energy_multiplier = 0.5
+	var cluster := Node3D.new()
+	cluster.name = "GaugeCluster"
+	cluster.position = Vector3(-0.55, 0.88, 1.18)
+	cluster.rotation.x = 0.42
+	_visual.add_child(cluster)
+	var panel := MeshInstance3D.new()
+	var panel_mesh := BoxMesh.new()
+	panel_mesh.size = Vector3(0.56, 0.22, 0.035)
+	panel.mesh = panel_mesh
+	panel.material_override = plastic
+	cluster.add_child(panel)
+	var hood := MeshInstance3D.new()
+	var hood_mesh := BoxMesh.new()
+	hood_mesh.size = Vector3(0.56, 0.05, 0.16)
+	hood.mesh = hood_mesh
+	hood.position = Vector3(0.0, 0.13, 0.02)
+	hood.material_override = plastic
+	cluster.add_child(hood)
+	var gauge_specs := [
+		[Vector3(-0.10, 0.01, -0.025), 0.095, white_mat, "SpeedNeedle"],
+		[Vector3(0.16, 0.01, -0.025), 0.072, red_mat, "RpmNeedle"],
+		[Vector3(-0.245, 0.0, -0.025), 0.038, amber_mat, "FuelNeedle"],
+	]
+	for spec in gauge_specs:
+		var gauge_pos: Vector3 = spec[0]
+		var radius: float = spec[1]
+		var needle_mat: Material = spec[2]
+		var face := MeshInstance3D.new()
+		var face_mesh := CylinderMesh.new()
+		face_mesh.top_radius = radius
+		face_mesh.bottom_radius = radius
+		face_mesh.height = 0.015
+		face_mesh.radial_segments = 24
+		face.mesh = face_mesh
+		face.position = gauge_pos
+		face.rotation.x = PI * 0.5
+		face.material_override = face_mat
+		cluster.add_child(face)
+		var rim_ring := MeshInstance3D.new()
+		var rim_mesh := TorusMesh.new()
+		rim_mesh.inner_radius = radius - 0.008
+		rim_mesh.outer_radius = radius + 0.004
+		rim_mesh.rings = 28
+		rim_mesh.ring_segments = 8
+		rim_ring.mesh = rim_mesh
+		rim_ring.position = gauge_pos + Vector3(0.0, 0.0, -0.008)
+		rim_ring.rotation.x = PI * 0.5
+		rim_ring.material_override = chrome
+		cluster.add_child(rim_ring)
+		var needle_pivot := Node3D.new()
+		needle_pivot.name = spec[3]
+		needle_pivot.position = gauge_pos + Vector3(0.0, 0.0, -0.020)
+		cluster.add_child(needle_pivot)
+		var needle := MeshInstance3D.new()
+		var needle_mesh := BoxMesh.new()
+		needle_mesh.size = Vector3(0.012, radius * 1.5, 0.008)
+		needle.mesh = needle_mesh
+		needle.position = Vector3(0.0, radius * 0.32, 0.0)
+		needle.material_override = needle_mat
+		needle_pivot.add_child(needle)
+		var needle_hub := MeshInstance3D.new()
+		var needle_hub_mesh := CylinderMesh.new()
+		needle_hub_mesh.top_radius = 0.013
+		needle_hub_mesh.bottom_radius = 0.013
+		needle_hub_mesh.height = 0.02
+		needle_hub.mesh = needle_hub_mesh
+		needle_hub.rotation.x = PI * 0.5
+		needle_hub.position = Vector3(0.0, 0.0, 0.004)
+		needle_hub.material_override = chrome
+		needle_pivot.add_child(needle_hub)
+		match String(spec[3]):
+			"SpeedNeedle":
+				_speed_needle = needle_pivot
+			"RpmNeedle":
+				_rpm_needle = needle_pivot
+			"FuelNeedle":
+				_fuel_needle = needle_pivot
 
 func set_headlights(on: bool) -> void:
 	_headlights_on = on

@@ -341,6 +341,11 @@ func _run_tests() -> void:
 		var headlight_spot := vehicle.get_node_or_null("VehicleVisual/HeadlightSpot_L") as SpotLight3D
 		_assert_true(headlight_spot != null and headlight_spot.visible, "headlight spotlights turn on")
 		vehicle.call("set_headlights", false)
+		vehicle.linear_velocity = vehicle.global_basis.z * 20.0
+		await process_frame
+		var speed_needle := vehicle.get_node_or_null("VehicleVisual/GaugeCluster/SpeedNeedle") as Node3D
+		_assert_true(speed_needle != null and speed_needle.rotation.z > -1.6 and speed_needle.rotation.z < 0.0, "speedometer needle sweeps clockwise with vehicle speed")
+		vehicle.linear_velocity = Vector3.ZERO
 		await process_frame
 		_assert_true(camera != null and camera.current, "leaving first-person restores the chase camera")
 	_assert_true(vehicle.get_node_or_null("SurfaceSound") != null, "procedural surface audio exists")
