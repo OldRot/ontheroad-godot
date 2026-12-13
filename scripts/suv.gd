@@ -328,7 +328,7 @@ func _process(_delta: float) -> void:
 		_steering_spinner.rotation.z = -steering * 2.4
 	_update_gauges()
 	if _fp_camera != null:
-		_fp_camera.rotation = Vector3(clampf(_camera_pitch + 0.02, -0.35, 0.45), PI - _camera_yaw, 0.0)
+		_fp_camera.rotation = Vector3(clampf(_camera_pitch * 0.7 + 0.08, -0.30, 0.45), PI - _camera_yaw, 0.0)
 
 func _build_cockpit() -> void:
 	var glb_wheel := _visual.find_child("SteeringWheel", true, false) as Node3D
@@ -343,7 +343,7 @@ func _build_cockpit() -> void:
 	chrome.roughness = 0.3
 	var pivot := Node3D.new()
 	pivot.name = "SteeringPivot"
-	pivot.position = Vector3(-0.55, 0.63, 1.05)
+	pivot.position = Vector3(-0.55, 0.70, 1.12)
 	pivot.rotation.x = -0.5
 	_visual.add_child(pivot)
 	_steering_spinner = Node3D.new()
@@ -359,14 +359,27 @@ func _build_cockpit() -> void:
 	rim.rotation.x = PI * 0.5
 	rim.material_override = plastic
 	_steering_spinner.add_child(rim)
-	for index in range(3):
+	for spoke_angle in [0.0, PI, -PI * 0.5]:
 		var spoke := MeshInstance3D.new()
 		var spoke_mesh := BoxMesh.new()
-		spoke_mesh.size = Vector3(0.36, 0.035, 0.025)
+		spoke_mesh.size = Vector3(0.17, 0.035, 0.025)
 		spoke.mesh = spoke_mesh
-		spoke.rotation.z = float(index) * PI / 3.0
+		spoke.position = Vector3(cos(spoke_angle), sin(spoke_angle), 0.0) * 0.085
+		spoke.rotation.z = spoke_angle
 		spoke.material_override = plastic
 		_steering_spinner.add_child(spoke)
+	var marker_mat := StandardMaterial3D.new()
+	marker_mat.albedo_color = Color(0.90, 0.30, 0.12)
+	marker_mat.emission_enabled = true
+	marker_mat.emission = Color(0.90, 0.30, 0.12)
+	marker_mat.emission_energy_multiplier = 0.6
+	var top_marker := MeshInstance3D.new()
+	var top_marker_mesh := BoxMesh.new()
+	top_marker_mesh.size = Vector3(0.05, 0.035, 0.05)
+	top_marker.mesh = top_marker_mesh
+	top_marker.position = Vector3(0.0, 0.20, 0.005)
+	top_marker.material_override = marker_mat
+	_steering_spinner.add_child(top_marker)
 	var hub := MeshInstance3D.new()
 	var hub_mesh := CylinderMesh.new()
 	hub_mesh.top_radius = 0.055
@@ -434,7 +447,7 @@ func _build_cockpit() -> void:
 		_headlight_spots.append(spot)
 	_fp_camera = Camera3D.new()
 	_fp_camera.name = "DriverCamera"
-	_fp_camera.position = Vector3(-0.55, 1.02, 0.70)
+	_fp_camera.position = Vector3(-0.55, 1.06, 0.70)
 	_fp_camera.rotation.y = PI
 	_fp_camera.near = 0.05
 	_fp_camera.far = 400.0
