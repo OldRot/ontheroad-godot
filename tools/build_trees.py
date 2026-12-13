@@ -1,0 +1,227 @@
+"""Procedural detailed trees for OT prototype, rendered as previews.
+
+Run: blender -b --python tools/build_trees.py
+Outputs tools/renders/tree_<species>.png (960px) plus tools/source_art/trees.blend.
+Species: pine, oak, birch, maple (autumn). Trunks are tapered limb segments;
+foliage is noise-displaced icosphere clusters with flat shading.
+"""
+import math
+import os
+import random
+
+import bpy
+from mathutils import Vector
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RENDER_DIR = os.path.join(ROOT, "tools", "renders")
+SOURCE_DIR = os.path.join(ROOT, "tools", "source_art")
+os.makedirs(RENDER_DIR, exist_ok=True)
+os.makedirs(SOURCE_DIR, exist_ok=True)
+
+
+def material(name, color, roughness=0.95, metallic=0.0):
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = (*color, 1.0)
+    bsdf.inputs["Roughness"].default_value = roughness
+    bsdf.inputs["Metallic"].default_value = metallic
+    return mat
+
+
+BARK = None
+BARK_DARK = None
+BIRCH_BARK = None
+PINE_LEAF = None
+OAK_LEAF = None
+OAK_LEAF_LIGHT = None
+BIRCH_LEAF = None
+MAPLE_LEAF = None
+MAPLE_LEAF_2 = None
+GROUND_MAT = None
+
+
+def setup_materials():
+    global BARK, BARK_DARK, BIRCH_BARK, PINE_LEAF, OAK_LEAF, OAK_LEAF_LIGHT, BIRCH_LEAF, MAPLE_LEAF, MAPLE_LEAF_2, GROUND_MAT
+    BARK = material("Bark", (0.165, 0.115, 0.075), 0.95)
+    BARK_DARK = material("BarkDark", (0.09, 0.065, 0.045), 0.95)
+    BIRCH_BARK = material("BirchBark", (0.72, 0.70, 0.64), 0.8)
+    PINE_LEAF = material("PineNeedles", (0.055, 0.14, 0.065), 1.0)
+    OAK_LEAF = material("OakLeaf", (0.10, 0.22, 0.075), 1.0)
+    OAK_LEAF_LIGHT = material("OakLeafLight", (0.17, 0.30, 0.11), 1.0)
+    BIRCH_LEAF = material("BirchLeaf", (0.22, 0.38, 0.14), 1.0)
+    MAPLE_LEAF = material("MapleRed", (0.42, 0.13, 0.04), 1.0)
+    MAPLE_LEAF_2 = material("MapleAmber", (0.55, 0.26, 0.06), 1.0)
+    GROUND_MAT = material("StudioGround", (0.16, 0.18, 0.13), 1.0)
+
+
+def limb(name, start, end, radius_start, radius_end, mat):
+    start_v = Vector(start)
+    end_v = Vector(end)
+    midpoint = (start_v + end_v) * 0.5
+    length = (end_v - start_v).length
+    bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=radius_start, radius2=radius_end, depth=length, location=midpoint)
+    obj = bpy.context.object
+    obj.name = name
+    direction = (end_v - start_v).normalized()
+    obj.rotation_mode = "QUATERNION"
+    obj.rotation_quaternion = direction.to_track_quat("Z", "Y")
+    if mat:
+        obj.data.materials.append(mat)
+    return obj
+
+
+def foliage_cluster(name, center, radius, scale_z, mat, seed):
+    rng = random.Random(seed)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=radius, location=center)
+    obj = bpy.context.object
+    obj.name = name
+    obj.scale.z = scale_z
+    for vertex in obj.data.vertices:
+        direction = vertex.co.normalized()
+        offset = (rng.random() - 0.5) * 2.0 * radius * 0.16
+        vertex.co += direction * offset
+    obj.data.update()
+    for polygon in obj.data.polygons:
+        polygon.use_smooth = False
+    if mat:
+        obj.data.materials.append(mat)
+    return obj
+
+
+def trunk_chain(name, points, radius_start, radius_end, mat):
+    segments = len(points) - 1
+    for index in range(segments):
+        t0 = index / segments
+        t1 = (index + 1) / segments
+        limb(
+            f"{name}_{index}",
+            points[index],
+            points[index + 1],
+            radius_start * (1.0 - t0) + radius_end * t0,
+            radius_start * (1.0 - t1) + radius_end * t1,
+            mat,
+        )
+
+
+def build_pine():
+    trunk_chain("PineTrunk", [(0, 0, 0), (0.06, -0.04, 1.8), (0.16, -0.10, 3.6), (0.28, -0.16, 5.4), (0.34, -0.20, 6.4)], 0.24, 0.07, BARK_DARK)
+    rng = random.Random(11)
+    for level, (height, reach, pad_radius) in enumerate([(2.5, 1.7, 1.05), (3.4, 1.45, 0.95), (4.3, 1.2, 0.85), (5.2, 0.95, 0.72), (6.0, 0.65, 0.55)]):
+        base = Vector((min(0.06 + height * 0.045, 0.34), -height * 0.03, height))
+        for branch in range(5):
+            angle = math.tau * branch / 5.0 + level * 0.5 + rng.uniform(-0.15, 0.15)
+            end = base + Vector((math.cos(angle) * reach, math.sin(angle) * reach, 0.35))
+            limb(f"PineBranch_{level}_{branch}", base, end, 0.055, 0.025, BARK_DARK)
+            foliage_cluster(f"PinePad_{level}_{branch}", end + Vector((0, 0, 0.18)), pad_radius, 0.42, PINE_LEAF, 100 + level * 10 + branch)
+        foliage_cluster(f"PineCrownPad_{level}", base + Vector((0, 0, 0.45)), pad_radius * 0.8, 0.45, PINE_LEAF, 200 + level)
+
+
+def build_oak():
+    trunk_chain("OakTrunk", [(0, 0, 0), (0.05, 0.02, 1.4), (0.10, -0.03, 2.6)], 0.40, 0.22, BARK)
+
+    canopy_points = [
+        Vector((-1.7, -0.6, 4.4)), Vector((1.6, -0.8, 4.6)), Vector((-1.2, 1.3, 4.8)),
+        Vector((1.4, 1.2, 5.0)), Vector((0.0, 0.0, 5.6)), Vector((-0.3, -1.5, 5.0)), Vector((0.4, 0.6, 4.2)),
+    ]
+    for index, point in enumerate(canopy_points):
+        limb(f"OakLimb_{index}", (0.10, -0.03, 2.6), point, 0.13, 0.05, BARK)
+    rng = random.Random(22)
+    for index, point in enumerate(canopy_points):
+        mat = OAK_LEAF if index % 2 == 0 else OAK_LEAF_LIGHT
+        foliage_cluster(f"OakCanopy_{index}", point + Vector((rng.uniform(-0.2, 0.2), rng.uniform(-0.2, 0.2), 0.25)), rng.uniform(1.05, 1.5), 0.82, mat, 300 + index * 7)
+
+
+def build_birch():
+    trunk_chain("BirchTrunk", [(0, 0, 0), (-0.08, 0.03, 2.2), (-0.16, 0.05, 4.4), (-0.20, 0.06, 6.2)], 0.15, 0.05, BIRCH_BARK)
+    for index, height in enumerate((0.7, 1.5, 2.3, 3.1, 3.9, 4.7, 5.4)):
+        t = height / 6.2
+        x = -0.20 * t
+        limb(f"BirchBand_{index}", (x, 0.05 * t, height), (x, 0.05 * t, height + 0.055), 0.152 - t * 0.09, 0.152 - t * 0.09, BARK_DARK)
+    rng = random.Random(33)
+    for level, (height, reach) in enumerate([(3.4, 1.15), (4.3, 1.0), (5.2, 0.8), (5.9, 0.55)]):
+        base = Vector((-0.20 * (height / 6.2), 0.05 * (height / 6.2), height))
+        for branch in range(4):
+            angle = math.tau * branch / 4.0 + level * 0.7
+            end = base + Vector((math.cos(angle) * reach, math.sin(angle) * reach, 0.55))
+            limb(f"BirchBranch_{level}_{branch}", base, end, 0.035, 0.015, BIRCH_BARK)
+            droop = end + Vector((math.cos(angle) * 0.35, math.sin(angle) * 0.35, -0.45))
+            foliage_cluster(f"BirchLeaf_{level}_{branch}", droop, 0.62, 0.75, BIRCH_LEAF, 400 + level * 10 + branch)
+    foliage_cluster("BirchTop", (-0.20, 0.06, 6.35), 0.55, 0.9, BIRCH_LEAF, 499)
+
+
+def build_maple():
+    trunk_chain("MapleTrunk", [(0, 0, 0), (-0.04, 0.02, 1.3), (-0.06, 0.0, 2.4)], 0.30, 0.16, BARK)
+    canopy_points = [
+        Vector((-1.5, -0.5, 3.9)), Vector((1.4, -0.6, 4.1)), Vector((-1.1, 1.1, 4.3)),
+        Vector((1.2, 1.0, 4.5)), Vector((0.0, 0.1, 5.1)), Vector((-0.2, -1.3, 4.4)),
+    ]
+    for index, point in enumerate(canopy_points):
+        limb(f"MapleLimb_{index}", (-0.06, 0.0, 2.4), point, 0.09, 0.035, BARK)
+    rng = random.Random(44)
+    for index, point in enumerate(canopy_points):
+        mat = MAPLE_LEAF if index % 2 == 0 else MAPLE_LEAF_2
+        foliage_cluster(f"MapleCanopy_{index}", point + Vector((rng.uniform(-0.15, 0.15), rng.uniform(-0.15, 0.15), 0.2)), rng.uniform(0.95, 1.3), 0.85, mat, 500 + index * 9)
+
+
+def clear_scene():
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.delete(use_global=False)
+
+
+def setup_studio():
+    bpy.ops.mesh.primitive_circle_add(vertices=48, radius=7.0, fill_type="NGON", location=(0, 0, -0.02))
+    ground = bpy.context.object
+    ground.name = "StudioGround"
+    ground.data.materials.append(GROUND_MAT)
+    bpy.ops.object.light_add(type="SUN", location=(6, -4, 9))
+    sun = bpy.context.object
+    sun.data.energy = 3.2
+    sun.data.angle = math.radians(8)
+    sun.rotation_euler = (math.radians(52), 0, math.radians(35))
+    bpy.ops.object.light_add(type="SUN", location=(-6, 4, 5))
+    fill = bpy.context.object
+    fill.data.energy = 0.9
+    fill.data.color = (0.75, 0.85, 1.0)
+    fill.rotation_euler = (math.radians(65), 0, math.radians(-120))
+    world = bpy.context.scene.world
+    world.use_nodes = True
+    background = world.node_tree.nodes.get("Background")
+    background.inputs[0].default_value = (0.45, 0.55, 0.72, 1.0)
+    background.inputs[1].default_value = 0.7
+    bpy.ops.object.camera_add(location=(8.5, -9.5, 4.2))
+    camera = bpy.context.object
+    direction = Vector((0, 0, 3.0)) - camera.location
+    camera.rotation_mode = "QUATERNION"
+    camera.rotation_quaternion = direction.to_track_quat("-Z", "Y")
+    camera.data.lens = 52
+    bpy.context.scene.camera = camera
+
+
+def main():
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = 24
+    scene.cycles.use_denoising = True
+    scene.render.resolution_x = 960
+    scene.render.resolution_y = 960
+    setup_materials()
+    builders = {
+        "pine": build_pine,
+        "oak": build_oak,
+        "birch": build_birch,
+        "maple": build_maple,
+    }
+    for name, builder in builders.items():
+        clear_scene()
+        setup_studio()
+        builder()
+        scene.render.filepath = os.path.join(RENDER_DIR, f"tree_{name}.png")
+        bpy.ops.render.render(write_still=True)
+        print("RENDERED", name)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(SOURCE_DIR, "trees.blend"))
+    print("DONE_TREES")
+
+
+if __name__ == "__main__":
+    main()
