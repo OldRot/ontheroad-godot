@@ -345,7 +345,7 @@ func _build_cockpit() -> void:
 	chrome.roughness = 0.3
 	var pivot := Node3D.new()
 	pivot.name = "SteeringPivot"
-	pivot.position = Vector3(-0.55, 0.70, 1.12)
+	pivot.position = Vector3(-0.55, 0.62, 1.22)
 	pivot.rotation.x = -0.5
 	_visual.add_child(pivot)
 	_steering_spinner = Node3D.new()
@@ -353,8 +353,8 @@ func _build_cockpit() -> void:
 	pivot.add_child(_steering_spinner)
 	var rim := MeshInstance3D.new()
 	var rim_mesh := TorusMesh.new()
-	rim_mesh.inner_radius = 0.16
-	rim_mesh.outer_radius = 0.20
+	rim_mesh.inner_radius = 0.135
+	rim_mesh.outer_radius = 0.17
 	rim_mesh.rings = 28
 	rim_mesh.ring_segments = 10
 	rim.mesh = rim_mesh
@@ -364,9 +364,9 @@ func _build_cockpit() -> void:
 	for spoke_angle in [0.0, PI, -PI * 0.5]:
 		var spoke := MeshInstance3D.new()
 		var spoke_mesh := BoxMesh.new()
-		spoke_mesh.size = Vector3(0.17, 0.035, 0.025)
+		spoke_mesh.size = Vector3(0.145, 0.032, 0.025)
 		spoke.mesh = spoke_mesh
-		spoke.position = Vector3(cos(spoke_angle), sin(spoke_angle), 0.0) * 0.085
+		spoke.position = Vector3(cos(spoke_angle), sin(spoke_angle), 0.0) * 0.0725
 		spoke.rotation.z = spoke_angle
 		spoke.material_override = plastic
 		_steering_spinner.add_child(spoke)
@@ -377,9 +377,9 @@ func _build_cockpit() -> void:
 	marker_mat.emission_energy_multiplier = 0.6
 	var top_marker := MeshInstance3D.new()
 	var top_marker_mesh := BoxMesh.new()
-	top_marker_mesh.size = Vector3(0.05, 0.035, 0.05)
+	top_marker_mesh.size = Vector3(0.045, 0.03, 0.045)
 	top_marker.mesh = top_marker_mesh
-	top_marker.position = Vector3(0.0, 0.20, 0.005)
+	top_marker.position = Vector3(0.0, 0.17, 0.005)
 	top_marker.material_override = marker_mat
 	_steering_spinner.add_child(top_marker)
 	var hub := MeshInstance3D.new()
@@ -396,7 +396,7 @@ func _build_cockpit() -> void:
 	var screen_frame_mesh := BoxMesh.new()
 	screen_frame_mesh.size = Vector3(0.44, 0.24, 0.02)
 	screen_frame.mesh = screen_frame_mesh
-	screen_frame.position = Vector3(0.28, 0.84, 1.30)
+	screen_frame.position = Vector3(0.02, 0.82, 1.32)
 	screen_frame.rotation.x = -0.42
 	screen_frame.material_override = chrome
 	_visual.add_child(screen_frame)
@@ -409,7 +409,7 @@ func _build_cockpit() -> void:
 	var screen_mesh := BoxMesh.new()
 	screen_mesh.size = Vector3(0.40, 0.20, 0.012)
 	screen.mesh = screen_mesh
-	screen.position = Vector3(0.28, 0.845, 1.285)
+	screen.position = Vector3(0.02, 0.825, 1.305)
 	screen.rotation.x = -0.42
 	screen.material_override = screen_mat
 	_visual.add_child(screen)
@@ -428,7 +428,7 @@ func _build_cockpit() -> void:
 	column_mesh.bottom_radius = 0.032
 	column_mesh.height = 0.34
 	column.mesh = column_mesh
-	column.position = Vector3(-0.55, 0.66, 1.20)
+	column.position = Vector3(-0.55, 0.60, 1.26)
 	column.rotation.x = PI * 0.5
 	column.material_override = plastic
 	_visual.add_child(column)
@@ -437,8 +437,8 @@ func _build_cockpit() -> void:
 		var visor_mesh := BoxMesh.new()
 		visor_mesh.size = Vector3(0.44, 0.18, 0.02)
 		visor.mesh = visor_mesh
-		visor.position = Vector3(visor_x, 1.36, 1.40)
-		visor.rotation.x = 0.55
+		visor.position = Vector3(visor_x, 1.42, 1.40)
+		visor.rotation.x = 0.35
 		var visor_mat := StandardMaterial3D.new()
 		visor_mat.albedo_color = Color(0.16, 0.16, 0.17)
 		visor_mat.roughness = 0.9
@@ -510,7 +510,7 @@ func _build_cockpit() -> void:
 	mirror_pivot.position = Vector3(-0.15, 1.32, 1.42)
 	mirror_pivot.rotation.x = -0.35
 	_visual.add_child(mirror_pivot)
-	for spec in [[Vector3(0.30, 0.09, 0.02), Vector3.ZERO, chrome], [Vector3(0.26, 0.065, 0.012), Vector3(0.0, 0.0, -0.014), plastic]]:
+	for spec in [[Vector3(0.30, 0.09, 0.02), Vector3.ZERO, plastic], [Vector3(0.26, 0.065, 0.012), Vector3(0.0, 0.0, -0.014), chrome]]:
 		var part := MeshInstance3D.new()
 		var part_mesh := BoxMesh.new()
 		part_mesh.size = spec[0]
@@ -530,9 +530,17 @@ func _build_cockpit() -> void:
 		spot.visible = false
 		_visual.add_child(spot)
 		_headlight_spots.append(spot)
+	var mirror_stalk := MeshInstance3D.new()
+	var stalk_mesh := BoxMesh.new()
+	stalk_mesh.size = Vector3(0.05, 0.14, 0.04)
+	mirror_stalk.mesh = stalk_mesh
+	mirror_stalk.position = Vector3(-0.15, 1.44, 1.43)
+	mirror_stalk.rotation.x = -0.35
+	mirror_stalk.material_override = plastic
+	_visual.add_child(mirror_stalk)
 	_fp_camera = Camera3D.new()
 	_fp_camera.name = "DriverCamera"
-	_fp_camera.position = Vector3(-0.55, 1.18, 0.70)
+	_fp_camera.position = Vector3(-0.55, 1.04, 0.62)
 	_fp_camera.rotation.y = PI
 	_fp_camera.near = 0.05
 	_fp_camera.far = 400.0
