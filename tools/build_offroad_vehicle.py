@@ -399,7 +399,9 @@ def build_body(high=True):
         for index, y0, y1, center_y, bottom, top, axle_y in door_layout:
             profile = door_profile(y0, y1, bottom, top, axle_y, 0.90)
             door = panel_yz(f"Door_{index}_{suffix}", side * 1.205, 0.12, profile, ARMOR_MAT, col, root, 0.014)
-            box(f"Door_{index}_{suffix}_Inset", (0.0, 0.0, -0.05), (0.025, 0.70, 0.42), BODY_MAT, 0.018, col, door)
+            box(f"Door_{index}_{suffix}_Inset", (side * 0.068, 0.0, -0.08), (0.03, (y1-y0)*0.72, 0.40), BODY_MAT, 0.012, col, door)
+            box(f"Door_{index}_{suffix}_Crease", (side * 0.070, 0.0, 0.20), (0.02, (y1-y0)*0.88, 0.045), CHROME_MAT, 0.006, col, door)
+            box(f"Door_{index}_{suffix}_InnerTrim", (-side * 0.068, 0.0, -0.08), (0.025, (y1-y0)*0.80, 0.55), DARK_MAT, 0.012, col, door)
             box(f"Door_{index}_{suffix}_Sill", (0.0, 0.0, bottom - 1.45), (0.16, (y1-y0)*0.92, 0.07), DARK_MAT, 0.018, col, door)
             if index in (1, 2, 3):
                 frame_height = 0.74
@@ -409,7 +411,9 @@ def build_body(high=True):
                     box(f"Door_{index}_{suffix}_WindowFrame_{edge}", (0.0, edge * (y1-y0) * 0.45, frame_center), (0.085, 0.065, frame_height), DARK_MAT, 0.012, col, door)
                 window_name = {1: "Front", 2: "Rear", 3: "Cargo"}[index]
                 box(f"{window_name}Window_{suffix}", (-side * 0.052, 0.0, frame_center), (0.04, (y1-y0)*0.86, frame_height*0.92), GLASS_MAT, 0.01, col, door)
-            box(f"Handle_{index}_{suffix}", (side * 1.285, center_y + 0.22, 1.70), (0.065, 0.22, 0.06), DARK_MAT, 0.012, col, root)
+            box(f"Handle_{index}_{suffix}", (side * 1.29, center_y + 0.24, 1.68), (0.075, 0.26, 0.07), CHROME_MAT, 0.014, col, root)
+            for hinge_z in (1.28, 1.66):
+                box(f"Hinge_{index}_{suffix}_{hinge_z}", (side * 1.26, y0 + 0.03, hinge_z), (0.07, 0.09, 0.17), DARK_MAT, 0.010, col, root)
             # Fixed rubber seals frame each aperture and remain on the body when
             # the door opens, producing a real shut-line instead of a cut edge.
             for edge_y in (y0, y1):
@@ -477,15 +481,31 @@ def build_front(col, root, high):
     box("TowPoint", (0, -3.43, 0.74), (0.40, 0.12, 0.11), CHROME_MAT, 0.02, col, root)
 
 def build_rear(col, root, high):
-    box("RearBumper", (0, 3.18, 0.80), (2.56, 0.28, 0.38), DARK_MAT, 0.045, col, root)
+    box("RearBumper", (0, 3.16, 0.80), (2.56, 0.30, 0.40), DARK_MAT, 0.045, col, root)
+    box("RearStepPad", (0, 3.18, 1.02), (1.70, 0.32, 0.06), DARK_MAT, 0.015, col, root)
     for side in (-1, 1):
-        box(f"TailLightHousing_{side}", (side * 1.02, 3.19, 1.90), (0.20, 0.12, 0.64), DARK_MAT, 0.018, col, root)
-        box(f"TailLightLens_{side}", (side * 1.02, 3.265, 1.90), (0.15, 0.025, 0.54), RED_MAT, 0.010, col, root)
-    box("Door_4_L", (-0.47, 3.175, 2.00), (0.86, 0.07, 1.06), ARMOR_MAT, 0.02, col, root)
-    box("Door_4_R", (0.47, 3.175, 2.00), (0.86, 0.07, 1.06), ARMOR_MAT, 0.02, col, root)
+        box(f"TailLightHousing_{side}", (side * 1.04, 3.13, 1.88), (0.22, 0.12, 0.72), DARK_MAT, 0.018, col, root)
+        box(f"TailLightLensRed_{side}", (side * 1.04, 3.20, 2.04), (0.16, 0.04, 0.36), RED_MAT, 0.010, col, root)
+        box(f"TailLightLensAmber_{side}", (side * 1.04, 3.20, 1.72), (0.16, 0.04, 0.16), AMBER_MAT, 0.010, col, root)
+    door_l = box("Door_4_L", (-0.47, 3.175, 2.00), (0.86, 0.07, 1.06), ARMOR_MAT, 0.02, col, root)
+    door_r = box("Door_4_R", (0.47, 3.175, 2.00), (0.86, 0.07, 1.06), ARMOR_MAT, 0.02, col, root)
+    for door, side in ((door_l, -1), (door_r, 1)):
+        box(f"TailgateWindowFrame_{side}", (0.0, 0.045, 0.28), (0.66, 0.03, 0.46), DARK_MAT, 0.010, col, door)
+        box(f"TailgateWindow_{side}", (0.0, 0.065, 0.28), (0.58, 0.03, 0.38), GLASS_MAT, 0.008, col, door)
+        box(f"TailgateHandle_{side}", (-side * 0.20, 0.06, -0.38), (0.30, 0.04, 0.06), CHROME_MAT, 0.010, col, door)
+        box(f"TailgateInset_{side}", (0.0, 0.045, -0.18), (0.60, 0.025, 0.34), BODY_MAT, 0.010, col, door)
+    box("LicensePlateFrame", (-0.82, 3.315, 0.82), (0.60, 0.025, 0.22), DARK_MAT, 0.008, col, root)
+    box("LicensePlate", (-0.82, 3.335, 0.82), (0.54, 0.03, 0.17), CHROME_MAT, 0.008, col, root)
+    box("TowHitch", (0, 3.30, 0.52), (0.18, 0.34, 0.14), DARK_MAT, 0.015, col, root)
+    cylinder("ExhaustPipe", (0.95, 3.02, 0.40), 0.055, 0.55, DARK_MAT, (math.pi / 2, 0, 0), 12, col, root)
+    cylinder("ExhaustTip", (0.95, 3.34, 0.40), 0.068, 0.14, CHROME_MAT, (math.pi / 2, 0, 0), 12, col, root)
     if high:
-        cylinder("SpareTire", (0, 3.42, 1.28), 0.54, 0.26, DARK_MAT, (math.pi / 2, 0, 0), 20, col, root)
-        cylinder("SpareHub", (0, 3.565, 1.28), 0.22, 0.045, CHROME_MAT, (math.pi / 2, 0, 0), 14, col, root)
+        box("SpareCarrierArm_L", (-0.38, 3.30, 1.04), (0.08, 0.36, 0.08), DARK_MAT, 0.012, col, root)
+        box("SpareCarrierArm_R", (0.38, 3.30, 1.04), (0.08, 0.36, 0.08), DARK_MAT, 0.012, col, root)
+        cylinder("SpareMount", (0, 3.34, 1.28), 0.07, 0.32, DARK_MAT, (math.pi / 2, 0, 0), 12, col, root)
+        cylinder("SpareTire", (0, 3.46, 1.28), 0.54, 0.26, DARK_MAT, (math.pi / 2, 0, 0), 20, col, root)
+        cylinder("SpareHub", (0, 3.605, 1.28), 0.22, 0.045, CHROME_MAT, (math.pi / 2, 0, 0), 14, col, root)
+        box("SpareLatch", (0, 3.63, 1.28), (0.16, 0.04, 0.07), CHROME_MAT, 0.010, col, root)
 
 def build_roof_rig(col, root, high):
     for side in (-1, 1):
@@ -533,14 +553,14 @@ def build_wheel():
     # paired shoulder lugs. Blocks are joined by material to limit draw calls.
     centre_blocks = []
     shoulder_blocks = []
-    block_count = 18
+    block_count = 24
     for index in range(block_count):
         angle = math.tau * index / block_count
         stagger = math.pi / block_count if index % 2 else 0.0
         centre = box(
             f"TreadCentre_{index:02d}",
-            (0, math.cos(angle) * 0.638, math.sin(angle) * 0.638),
-            (0.24, 0.16, 0.105),
+            (0, math.cos(angle) * 0.642, math.sin(angle) * 0.642),
+            (0.22, 0.13, 0.09),
             TREAD_MAT,
             0.014,
             WHEEL_COL,
@@ -553,8 +573,8 @@ def build_wheel():
             shoulder_angle = angle + side * math.pi / block_count
             shoulder = box(
                 f"TreadShoulder_{index:02d}_{side}",
-                (side * 0.105, math.cos(shoulder_angle) * 0.595, math.sin(shoulder_angle) * 0.595),
-                (0.17, 0.115, 0.085),
+                (side * 0.105, math.cos(shoulder_angle) * 0.605, math.sin(shoulder_angle) * 0.605),
+                (0.15, 0.10, 0.075),
                 TREAD_MAT,
                 0.010,
                 WHEEL_COL,
@@ -575,7 +595,7 @@ def build_wheel():
         spoke = box(
             f"RimSpoke_{index}",
             (0.172, math.cos(angle) * 0.17, math.sin(angle) * 0.17),
-            (0.075, 0.075, 0.27),
+            (0.062, 0.062, 0.27),
             RIM_MAT,
             0.012,
             WHEEL_COL,

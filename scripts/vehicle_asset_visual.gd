@@ -41,6 +41,10 @@ func build_wheel_visual(parent: Node3D, wheel_index := -1) -> void:
 	# 0.66 m. Scale only Y/Z so the tire width and hub details stay intact.
 	var radius_scale := WHEEL_PHYSICS_RADIUS / WHEEL_VISUAL_RADIUS
 	wheel_visual.scale = Vector3(1.0, radius_scale, radius_scale)
+	# The rim face (lip, spokes, hub cap) is modelled toward +X only; wheels on
+	# the -X side (indices 0 and 2) must turn 180 degrees so the face points out.
+	if wheel_index == 0 or wheel_index == 2:
+		wheel_visual.rotation.y = PI
 	_apply_tire_mud_material(wheel_visual, wheel_index)
 	parent.add_child(wheel_visual)
 
