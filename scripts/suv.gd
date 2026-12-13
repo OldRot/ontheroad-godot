@@ -351,6 +351,12 @@ func _build_cockpit() -> void:
 	_steering_spinner = Node3D.new()
 	_steering_spinner.name = "SteeringSpinner"
 	pivot.add_child(_steering_spinner)
+	var rim_mat := StandardMaterial3D.new()
+	rim_mat.albedo_color = Color(0.045, 0.045, 0.05)
+	rim_mat.roughness = 0.85
+	var grip_mat := StandardMaterial3D.new()
+	grip_mat.albedo_color = Color(0.09, 0.09, 0.095)
+	grip_mat.roughness = 0.95
 	var rim := MeshInstance3D.new()
 	var rim_mesh := TorusMesh.new()
 	rim_mesh.inner_radius = 0.135
@@ -359,8 +365,24 @@ func _build_cockpit() -> void:
 	rim_mesh.ring_segments = 10
 	rim.mesh = rim_mesh
 	rim.rotation.x = PI * 0.5
-	rim.material_override = plastic
+	rim.material_override = rim_mat
 	_steering_spinner.add_child(rim)
+	for grip_x in [-0.155, 0.155]:
+		var grip := MeshInstance3D.new()
+		var grip_mesh := BoxMesh.new()
+		grip_mesh.size = Vector3(0.045, 0.17, 0.045)
+		grip.mesh = grip_mesh
+		grip.position = Vector3(grip_x, 0.0, 0.0)
+		grip.material_override = grip_mat
+		_steering_spinner.add_child(grip)
+	for trim_x in [-0.085, 0.085]:
+		var trim := MeshInstance3D.new()
+		var trim_mesh := BoxMesh.new()
+		trim_mesh.size = Vector3(0.13, 0.012, 0.004)
+		trim.mesh = trim_mesh
+		trim.position = Vector3(trim_x, 0.0, -0.014)
+		trim.material_override = chrome
+		_steering_spinner.add_child(trim)
 	for spoke_angle in [0.0, PI, -PI * 0.5]:
 		var spoke := MeshInstance3D.new()
 		var spoke_mesh := BoxMesh.new()
@@ -377,20 +399,30 @@ func _build_cockpit() -> void:
 	marker_mat.emission_energy_multiplier = 0.6
 	var top_marker := MeshInstance3D.new()
 	var top_marker_mesh := BoxMesh.new()
-	top_marker_mesh.size = Vector3(0.045, 0.03, 0.045)
+	top_marker_mesh.size = Vector3(0.05, 0.03, 0.04)
 	top_marker.mesh = top_marker_mesh
-	top_marker.position = Vector3(0.0, 0.17, 0.005)
+	top_marker.position = Vector3(0.0, 0.155, 0.005)
 	top_marker.material_override = marker_mat
 	_steering_spinner.add_child(top_marker)
 	var hub := MeshInstance3D.new()
 	var hub_mesh := CylinderMesh.new()
-	hub_mesh.top_radius = 0.055
-	hub_mesh.bottom_radius = 0.055
+	hub_mesh.top_radius = 0.07
+	hub_mesh.bottom_radius = 0.07
 	hub_mesh.height = 0.05
 	hub.mesh = hub_mesh
 	hub.rotation.x = PI * 0.5
-	hub.material_override = chrome
+	hub.material_override = plastic
 	_steering_spinner.add_child(hub)
+	var emblem := MeshInstance3D.new()
+	var emblem_mesh := CylinderMesh.new()
+	emblem_mesh.top_radius = 0.028
+	emblem_mesh.bottom_radius = 0.028
+	emblem_mesh.height = 0.012
+	emblem.mesh = emblem_mesh
+	emblem.rotation.x = PI * 0.5
+	emblem.position = Vector3(0.0, 0.0, -0.028)
+	emblem.material_override = chrome
+	_steering_spinner.add_child(emblem)
 	_build_gauge_cluster(plastic, chrome)
 	var screen_frame := MeshInstance3D.new()
 	var screen_frame_mesh := BoxMesh.new()
@@ -424,8 +456,8 @@ func _build_cockpit() -> void:
 		_visual.add_child(vent)
 	var column := MeshInstance3D.new()
 	var column_mesh := CylinderMesh.new()
-	column_mesh.top_radius = 0.032
-	column_mesh.bottom_radius = 0.032
+	column_mesh.top_radius = 0.065
+	column_mesh.bottom_radius = 0.045
 	column_mesh.height = 0.34
 	column.mesh = column_mesh
 	column.position = Vector3(-0.55, 0.60, 1.26)
@@ -530,6 +562,22 @@ func _build_cockpit() -> void:
 		spot.visible = false
 		_visual.add_child(spot)
 		_headlight_spots.append(spot)
+	for stalk_spec in [[Vector3(-0.70, 0.68, 1.14), 0.35, Vector3(-0.79, 0.71, 1.14)], [Vector3(-0.40, 0.64, 1.14), -0.25, Vector3(-0.31, 0.62, 1.14)]]:
+		var stalk := MeshInstance3D.new()
+		var stalk_box := BoxMesh.new()
+		stalk_box.size = Vector3(0.16, 0.025, 0.025)
+		stalk.mesh = stalk_box
+		stalk.position = stalk_spec[0]
+		stalk.rotation.z = stalk_spec[1]
+		stalk.material_override = plastic
+		_visual.add_child(stalk)
+		var stalk_tip := MeshInstance3D.new()
+		var tip_mesh := BoxMesh.new()
+		tip_mesh.size = Vector3(0.05, 0.04, 0.04)
+		stalk_tip.mesh = tip_mesh
+		stalk_tip.position = stalk_spec[2]
+		stalk_tip.material_override = chrome
+		_visual.add_child(stalk_tip)
 	var mirror_stalk := MeshInstance3D.new()
 	var stalk_mesh := BoxMesh.new()
 	stalk_mesh.size = Vector3(0.05, 0.14, 0.04)
