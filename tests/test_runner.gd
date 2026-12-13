@@ -326,6 +326,27 @@ func _run_tests() -> void:
 		var headlight_spot := vehicle.get_node_or_null("VehicleVisual/HeadlightSpot_L") as SpotLight3D
 		_assert_true(headlight_spot != null and headlight_spot.visible, "headlight spotlights turn on")
 		vehicle.call("set_headlights", false)
+		var wiper_pivot := vehicle.get_node_or_null("VehicleVisual/WiperPivot_L") as Node3D
+		_assert_true(wiper_pivot != null, "windshield wiper pivots exist for rainy weather")
+		var dust_state: Dictionary = vehicle.call("get_dust_state")
+		_assert_true(int(dust_state.get("emitters", 0)) == 4, "every wheel has a dust emitter")
+		var rain_system := scene.get_tree().get_first_node_in_group("weather_system")
+		if rain_system != null:
+			rain_system.call("set_weather", "rain")
+			rain_system.set("rain_strength", 0.8)
+			vehicle.call("_update_wipers", 0.6)
+			await process_frame
+			var wiper_state: Dictionary = vehicle.call("get_wiper_state")
+			_assert_true(bool(wiper_state.get("sweeping", false)), "wipers sweep when it rains")
+			_assert_true(absf(float(wiper_state.get("left_angle", 1.35)) - 1.35) > 0.05, "wiper arm leaves its parked position while sweeping")
+			rain_system.call("set_weather", "sunny")
+			rain_system.set("rain_strength", 0.0)
+		vehicle.linear_velocity = vehicle.global_basis.z * 18.0
+		await process_frame
+		await physics_frame
+		vehicle.call("_update_wheel_dust")
+		var dust_moving: Dictionary = vehicle.call("get_dust_state")
+		_assert_true(int(dust_moving.get("emitting", 0)) >= 1, "wheel dust emits while driving")
 		vehicle.linear_velocity = vehicle.global_basis.z * 20.0
 		await process_frame
 		var speed_needle := vehicle.get_node_or_null("VehicleVisual/GaugeCluster/SpeedNeedle") as Node3D

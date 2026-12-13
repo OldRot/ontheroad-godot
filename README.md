@@ -16,11 +16,12 @@ Ağır, hafifçe kayan bir SUV'un; inanılır süspansiyon, çekiş kaybı ve ar
 - **Lastik simülasyonu** — Yüzeye göre grip, basınç, kat edilen mesafeye göre aşınma, kayma oranı, sıcaklık, çamur birikimi ve bağımsız patlaklar
 - **Dört yüzey:** asfalt / çim / çamur / kaya — her biri farklı tutuş, yuvarlanma direnci ve çamur oranıyla
 - **Açık dünya** — 4 km kesintisiz arazi, yollar, tepeler, gölet, ormanlar ve kamp/istasyon servis noktaları; görev/hedef sistemi yok, serbest sürüş
-- **Dinamik hava ve gün döngüsü** — Güneş, yağmur, kar, fırtına, sis ve şimşek; gece/gündüz geçişi zemin ıslaklığını ve tutuşu etkiler
+- **Dinamik hava ve gün döngüsü** — Güneş, yağmur, kar, fırtına, sis ve şimşek; yağmurda çalışan ön cam silecekleri, gece/gündüz geçişi zemin ıslaklığını ve tutuşu etkiler
+- **Tekerlek tozu ve spreyi** — Her tekerleğin arkasında yüzeye ve kaymaya bağlı toz/çamur püskürtmesi; ıslak zeminde su spreyine dönüşür
 - **1. şahıs kokpit kamerası (C)** — Dönen direksiyon simidi, torpido ve dikiz aynasıyla sürücü gözünden bakış
 - **Canlı kapılar** — İki yan kapı + üstten açılır bagaj; yedek lastik bagaj kapağıyla birlikte hareket eder
 - **Prosedürel sesler** — Kodda üretilen motor, zemin, kayma ve çarpma sesleri (ses dosyası yok)
-- **Ana menü** — 3B vitrin arka planı, yardım ve ayarlar (ses + kamera uzaklığı kalıcı kaydedilir)
+- **Ana menü** — Animasyonlu gün batımı arka planı, dikey oyun menüsü, yardım ve ayarlar (ses + kamera uzaklığı kalıcı kaydedilir)
 
 ## Ekran görüntüleri
 

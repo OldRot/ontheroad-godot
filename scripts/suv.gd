@@ -39,6 +39,11 @@ var _speed_needle: Node3D
 var _rpm_needle: Node3D
 var _fuel_needle: Node3D
 var _weather_system: WeatherSystem
+var _wiper_pivots: Array[Node3D] = []
+var _wiper_time := 0.0
+var _wiper_sweep := 0.0
+var _wiper_rain := 0.0
+var _dust_emitters: Array[CPUParticles3D] = []
 
 func _ready() -> void:
 	_spawn_transform = global_transform
@@ -54,6 +59,7 @@ func _ready() -> void:
 	_build_wheels()
 	_build_audio()
 	_build_cockpit()
+	_build_wheel_dust()
 	contact_monitor = true
 	max_contacts_reported = 8
 	body_entered.connect(_on_body_entered)
@@ -80,6 +86,7 @@ func _physics_process(delta: float) -> void:
 	_update_wheel_states(delta)
 	_update_contact_shadows()
 	_update_wheel_visual_conditions()
+	_update_wheel_dust()
 	_update_audio(delta)
 	_update_telemetry(delta)
 	_previous_velocity = linear_velocity
@@ -320,7 +327,8 @@ func _get_wheel_by_index(index: int) -> VehicleWheel3D:
 			wheel_index += 1
 	return null
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_update_wipers(delta)
 	var camera := get_tree().get_first_node_in_group("vehicle_camera") as Camera3D
 	if camera != null and _visual != null:
 		_visual.set_lod(camera.global_position.distance_to(global_position) >= 38.0)
@@ -590,6 +598,7 @@ func _build_cockpit() -> void:
 	mirror_stalk.rotation.x = -0.35
 	mirror_stalk.material_override = plastic
 	_visual.add_child(mirror_stalk)
+	_build_wipers(plastic, chrome)
 	_fp_camera = Camera3D.new()
 	_fp_camera.name = "DriverCamera"
 	_fp_camera.position = Vector3(-0.55, 1.10, 0.74)
@@ -599,6 +608,197 @@ func _build_cockpit() -> void:
 	_fp_camera.fov = 82.0
 	_fp_camera.current = false
 	add_child(_fp_camera)
+
+func _build_wipers(plastic: Material, chrome: Material) -> void:
+	var arm_mat := StandardMaterial3D.new()
+	arm_mat.albedo_color = Color(0.32, 0.33, 0.35)
+	arm_mat.metallic = 0.7
+	arm_mat.roughness = 0.4
+	for pivot_x in [-0.52, 0.42]:
+		var pivot := Node3D.new()
+		pivot.name = "WiperPivot_L" if pivot_x < 0.0 else "WiperPivot_R"
+		pivot.position = Vector3(pivot_x, 1.03, 1.66)
+		pivot.rotation = Vector3(-0.42, 0.0, 1.35 if pivot_x < 0.0 else -1.35)
+		_visual.add_child(pivot)
+		var arm := MeshInstance3D.new()
+		var arm_mesh := BoxMesh.new()
+		arm_mesh.size = Vector3(0.024, 0.52, 0.014)
+		arm.mesh = arm_mesh
+		arm.position = Vector3(0.0, 0.26, 0.0)
+		arm.material_override = arm_mat
+		pivot.add_child(arm)
+		var blade := MeshInstance3D.new()
+		var blade_mesh := BoxMesh.new()
+		blade_mesh.size = Vector3(0.48, 0.042, 0.012)
+		blade.mesh = blade_mesh
+		blade.position = Vector3(0.0, 0.53, 0.0)
+		blade.material_override = plastic
+		pivot.add_child(blade)
+		var spine := MeshInstance3D.new()
+		var spine_mesh := BoxMesh.new()
+		spine_mesh.size = Vector3(0.48, 0.014, 0.016)
+		spine.mesh = spine_mesh
+		spine.position = Vector3(0.0, 0.53, -0.004)
+		spine.material_override = chrome
+		pivot.add_child(spine)
+		_wiper_pivots.append(pivot)
+
+func _update_wipers(delta: float) -> void:
+	if _wiper_pivots.is_empty():
+		return
+	var rain := 0.0
+	var snow := 0.0
+	var weather := _get_weather_system()
+	if weather != null:
+		var snapshot := weather.get_weather_snapshot()
+		rain = float(snapshot.get("rain", 0.0))
+		snow = float(snapshot.get("snow", 0.0))
+	_wiper_rain = rain
+	var active := rain > 0.04 or snow > 0.25
+	if active:
+		_wiper_time += delta * lerpf(0.55, 1.25, clampf(rain + snow * 0.5, 0.0, 1.0))
+		var cycle := fposmod(_wiper_time, 2.0)
+		var raw := cycle if cycle < 1.0 else 2.0 - cycle
+		_wiper_sweep = 0.5 - 0.5 * cos(raw * PI)
+	else:
+		_wiper_sweep = lerpf(_wiper_sweep, 0.0, clampf(delta * 3.0, 0.0, 1.0))
+	for index in range(_wiper_pivots.size()):
+		var pivot := _wiper_pivots[index]
+		var parked := 1.35 if index == 0 else -1.35
+		var swept := -0.85 if index == 0 else 0.85
+		pivot.rotation = Vector3(-0.42, 0.0, lerpf(parked, swept, _wiper_sweep))
+
+func get_wiper_state() -> Dictionary:
+	var left_angle := 1.35
+	var right_angle := -1.35
+	if _wiper_pivots.size() >= 2:
+		left_angle = _wiper_pivots[0].rotation.z
+		right_angle = _wiper_pivots[1].rotation.z
+	return {
+		"rain": _wiper_rain,
+		"sweep": _wiper_sweep,
+		"sweeping": _wiper_rain > 0.04,
+		"left_angle": left_angle,
+		"right_angle": right_angle,
+		"count": _wiper_pivots.size(),
+	}
+
+func _build_wheel_dust() -> void:
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.4, 1.0])
+	gradient.colors = PackedColorArray([
+		Color(1.0, 1.0, 1.0, 0.0),
+		Color(1.0, 1.0, 1.0, 0.55),
+		Color(1.0, 1.0, 1.0, 0.0),
+	])
+	var puff_texture := GradientTexture2D.new()
+	puff_texture.gradient = gradient
+	puff_texture.width = 128
+	puff_texture.height = 128
+	puff_texture.fill = GradientTexture2D.FILL_RADIAL
+	puff_texture.fill_from = Vector2(0.5, 0.5)
+	puff_texture.fill_to = Vector2(1.0, 0.5)
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.25, 1.0])
+	ramp.colors = PackedColorArray([
+		Color(1.0, 1.0, 1.0, 0.0),
+		Color(1.0, 1.0, 1.0, 0.75),
+		Color(1.0, 1.0, 1.0, 0.0),
+	])
+	var wheel_positions := [
+		Vector3(-1.34, -1.02, -2.62), Vector3(1.34, -1.02, -2.62),
+		Vector3(-1.34, -1.02, 1.92), Vector3(1.34, -1.02, 1.92),
+	]
+	for index in range(wheel_positions.size()):
+		var material := StandardMaterial3D.new()
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.albedo_color = Color(0.62, 0.58, 0.50, 0.42)
+		material.albedo_texture = puff_texture
+		material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var puff_mesh := QuadMesh.new()
+		puff_mesh.size = Vector2(0.9, 0.9)
+		puff_mesh.material = material
+		var emitter := CPUParticles3D.new()
+		emitter.name = "WheelDust%d" % (index + 1)
+		emitter.position = wheel_positions[index]
+		emitter.amount = 22
+		emitter.lifetime = 0.9
+		emitter.local_coords = false
+		emitter.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		emitter.emission_box_extents = Vector3(0.16, 0.06, 0.16)
+		emitter.direction = Vector3(0.0, 0.45, -1.0)
+		emitter.spread = 26.0
+		emitter.initial_velocity_min = 0.4
+		emitter.initial_velocity_max = 1.2
+		emitter.gravity = Vector3(0.0, -0.12, 0.0)
+		emitter.damping_min = 0.8
+		emitter.damping_max = 1.6
+		emitter.scale_amount_min = 0.5
+		emitter.scale_amount_max = 1.5
+		emitter.color = Color(0.62, 0.58, 0.50, 0.55)
+		emitter.color_ramp = ramp
+		emitter.mesh = puff_mesh
+		emitter.emitting = false
+		emitter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_visual.add_child(emitter)
+		_dust_emitters.append(emitter)
+
+func _update_wheel_dust() -> void:
+	if _dust_emitters.is_empty():
+		return
+	var speed := linear_velocity.length()
+	var forward_speed := linear_velocity.dot(global_basis.z)
+	var rain := 0.0
+	var wetness := 0.0
+	var weather := _get_weather_system()
+	if weather != null:
+		var snapshot := weather.get_weather_snapshot()
+		rain = float(snapshot.get("rain", 0.0))
+		wetness = float(snapshot.get("wetness", 0.0))
+	var kick_dir := -signf(forward_speed) if absf(forward_speed) > 0.5 else -1.0
+	for index in range(mini(_dust_emitters.size(), _wheel_states.size())):
+		var emitter := _dust_emitters[index]
+		var state := _wheel_states[index]
+		var surface_factor := 0.3
+		match state.surface:
+			"grass":
+				surface_factor = 0.75
+			"mud":
+				surface_factor = 1.15
+			"rock":
+				surface_factor = 0.45
+			"road":
+				surface_factor = lerpf(0.22, 0.55, clampf(wetness, 0.0, 1.0))
+		if rain > 0.25 and state.surface != "mud":
+			surface_factor *= lerpf(1.0, 0.45, rain)
+		var intensity := 0.0
+		if state.contact and speed > 1.2:
+			intensity = clampf(speed / 14.0, 0.0, 1.0) * surface_factor * (0.55 + 0.9 * clampf(state.slip, 0.0, 1.0))
+		intensity = clampf(intensity, 0.0, 1.0)
+		emitter.emitting = intensity > 0.04
+		emitter.initial_velocity_max = lerpf(0.8, 3.4, intensity)
+		emitter.direction = Vector3(0.0, 0.45, kick_dir)
+		var tint := Color(0.62, 0.58, 0.50, 0.55)
+		match state.surface:
+			"grass":
+				tint = Color(0.42, 0.47, 0.30, 0.60)
+			"mud":
+				tint = Color(0.34, 0.25, 0.17, 0.65)
+			"rock":
+				tint = Color(0.55, 0.52, 0.47, 0.50)
+			"road":
+				tint = Color(0.55, 0.53, 0.47, 0.45).lerp(Color(0.45, 0.50, 0.55, 0.55), wetness)
+		emitter.color = tint.darkened(0.18 + rain * 0.22)
+
+func get_dust_state() -> Dictionary:
+	var emitting := 0
+	for emitter in _dust_emitters:
+		if emitter.emitting:
+			emitting += 1
+	return {"emitters": _dust_emitters.size(), "emitting": emitting}
 
 func _update_gauges() -> void:
 	if _speed_needle != null:
