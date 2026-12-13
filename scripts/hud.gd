@@ -1,7 +1,6 @@
 extends CanvasLayer
 
-var _speed_label: Label
-var _gear_label: Label
+var _speedometer: Speedometer
 var _status_label: Label
 var _weather_label: Label
 var _weather: WeatherSystem
@@ -27,22 +26,23 @@ func _process(_delta: float) -> void:
 	if not is_instance_valid(_vehicle):
 		return
 	var speed_kmh := _vehicle.linear_velocity.length() * 3.6
-	_speed_label.text = "%03d km/h" % roundi(speed_kmh)
 	var forward_speed := _vehicle.linear_velocity.dot(_vehicle.global_basis.z)
 	var snapshot: Dictionary = _vehicle.get_mechanics_snapshot()
 	var gear := int(snapshot.get("gear", 0))
+	var gear_text := "N"
+	var gear_alert := false
 	if _vehicle.is_handbrake_engaged():
-		_gear_label.text = "HANDBRAKE: LOCKED"
+		gear_text = "HB"
+		gear_alert = true
 	elif Input.is_action_pressed("drive_reverse") and forward_speed > 0.5:
-		_gear_label.text = "BRAKE"
+		gear_text = "!"
+		gear_alert = true
 	elif gear < 0:
-		_gear_label.text = "GEAR: R"
-	elif gear == 0:
-		_gear_label.text = "GEAR: N"
-	else:
-		_gear_label.text = "GEAR: %d" % gear
-	var gear_color := UiTheme.COLOR_DANGER if (_gear_label.text == "HANDBRAKE: LOCKED" or _gear_label.text == "BRAKE") else UiTheme.COLOR_ACCENT
-	_gear_label.add_theme_color_override("font_color", gear_color)
+		gear_text = "R"
+	elif gear > 0:
+		gear_text = str(gear)
+	if _speedometer != null:
+		_speedometer.set_values(speed_kmh, float(snapshot.get("engine_rpm", 0.0)), gear_text, gear_alert)
 	var fuel := float(snapshot.get("fuel", 0.0))
 	var damage := float(snapshot.get("damage", 0.0))
 	var surface := str(snapshot.get("surface", "grass"))
@@ -57,20 +57,21 @@ func _process(_delta: float) -> void:
 			float(weather_snapshot.get("wind", 0.0)),
 			roundi(float(weather_snapshot.get("rain", 0.0)) * 100.0),
 		]
-	_status_label.text = "%s • DIFF %s • TC %s\nRPM %d • FUEL %d%% • DMG %d%%\nSURFACE %s • ABS %s • TEMP %d°" % [
+	_status_label.text = "%s • DIFF %s • TC %s • ABS %s\nYAKIT %d%% • HASAR %d%% • %s • %d°" % [
 		str(snapshot.get("drive_mode", "4WD")),
 		"LOCK" if bool(snapshot.get("diff_lock", false)) else "OPEN",
 		"ON" if bool(snapshot.get("traction_control", true)) else "OFF",
-		roundi(float(snapshot.get("engine_rpm", 0.0))),
+		"ON" if bool(snapshot.get("abs_active", false)) else "OFF",
 		roundi(fuel),
 		roundi(damage * 100.0),
 		surface.to_upper(),
-		"ON" if bool(snapshot.get("abs_active", false)) else "OFF",
 		roundi(float(snapshot.get("engine_temperature", 0.0))),
 	]
 	if _player != null:
 		var interaction: Dictionary = _player.call("get_interaction_snapshot")
 		var state := str(interaction.get("state", "in_vehicle"))
+		if _speedometer != null:
+			_speedometer.visible = state == "in_vehicle"
 		if state == "in_vehicle":
 			_interaction_label.text = "E: ARAÇTAN İN • WASD: ARAÇ"
 		else:
@@ -150,33 +151,42 @@ func _compass_direction(bearing_degrees: float) -> String:
 	return "Kuzeybatı"
 
 func _build_hud() -> void:
-	# Sol üst küme: hız, vites ve araç durumu
-	var cluster := UiTheme.panel_column(self, Vector2(16.0, 16.0), 236.0)
-	_speed_label = UiTheme.make_label(cluster, "000 km/h", 34, UiTheme.COLOR_TEXT)
-	_gear_label = UiTheme.make_label(cluster, "GEAR: N", 17, UiTheme.COLOR_ACCENT)
-	UiTheme.separator(cluster)
-	_status_label = UiTheme.make_label(cluster, "4WD • DIFF OPEN • TC ON", 12, UiTheme.COLOR_TEXT)
-	_weather_label = UiTheme.make_label(cluster, "WEATHER: CLEAR • WIND 0.4", 12, UiTheme.COLOR_MUTED)
+	# Sağ üst: ince durum şeridi (saat/hava + araç parametreleri)
+	var status_chip := UiTheme.panel_column(self, Vector2(964.0, 14.0), 300.0, Color(0.42, 0.50, 0.55, 0.40))
+	_weather_label = UiTheme.make_label(status_chip, "08:00 • DAY • WIND 0.4 • RAIN 0%", 12, UiTheme.COLOR_TEXT)
+	_status_label = UiTheme.make_label(status_chip, "4WD • DIFF OPEN • TC ON • ABS ON", 11, UiTheme.COLOR_MUTED)
 
-	# Üst orta: keşif hedefi ve keşif olayı
-	var objective := UiTheme.panel_column(self, Vector2(452.0, 16.0), 376.0, UiTheme.COLOR_ACCENT)
-	UiTheme.make_label(objective, "KEŞİF HEDEFİ", 11, UiTheme.COLOR_MUTED)
-	_exploration_target_label = UiTheme.make_label(objective, "HEDEF: —", 16, UiTheme.COLOR_ACCENT)
+	# Üst orta: keşif hedefi (ince panel)
+	var objective := UiTheme.panel_column(self, Vector2(460.0, 14.0), 360.0, UiTheme.COLOR_ACCENT)
+	_exploration_target_label = UiTheme.make_label(objective, "HEDEF: —", 15, UiTheme.COLOR_ACCENT)
 	_exploration_target_label.name = "ExplorationTargetLabel"
 	_exploration_event_label = UiTheme.make_label(objective, "", 13, UiTheme.COLOR_GOOD)
 	_exploration_event_label.name = "ExplorationEventLabel"
-	_exploration_label = UiTheme.make_label(objective, "KEŞİF 0%", 12, UiTheme.COLOR_MUTED)
+	_exploration_event_label.visible = false
+	_exploration_label = UiTheme.make_label(objective, "KEŞİF 0%", 11, UiTheme.COLOR_MUTED)
 
-	# Alt orta: etkileşim bildirimi
+	# Sağ alt: gösterge paneli (hız halkası + RPM yayı + vites)
+	_speedometer = Speedometer.new()
+	_speedometer.position = Vector2(1002.0, 516.0)
+	_speedometer.size = Vector2(260.0, 180.0)
+	add_child(_speedometer)
+
+	# Sol alt: dairesel mini harita
+	_minimap = Minimap.new()
+	_minimap.position = Vector2(20.0, 512.0)
+	_minimap.size = Minimap.MAP_SIZE
+	add_child(_minimap)
+
+	# Alt orta: tek satırlık ipucu + etkileşim bildirimi
+	_help_label = Label.new()
+	_help_label.text = "WASD Sürüş  •  E İn/Bin  •  Space El Freni  •  V Hava Durumu  •  R Sıfırla"
+	_help_label.position = Vector2(340.0, 630.0)
+	_help_label.size = Vector2(600.0, 20.0)
+	_help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_help_label.add_theme_font_size_override("font_size", 11)
+	_help_label.add_theme_color_override("font_color", Color(UiTheme.COLOR_MUTED, 0.75))
+	add_child(_help_label)
+
 	var prompt := UiTheme.panel_column(self, Vector2(390.0, 656.0), 500.0, UiTheme.COLOR_WARN)
 	_interaction_label = UiTheme.make_label(prompt, "E: ARAÇTAN İN • WASD: ARAÇ", 15, UiTheme.COLOR_WARN)
 	_interaction_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-
-	# Sol alt: kısayol yardımı (silik, ikincil bilgi)
-	var help_panel := UiTheme.panel_column(self, Vector2(16.0, 600.0), 342.0, Color(0.42, 0.50, 0.55, 0.35))
-	_help_label = UiTheme.make_label(help_panel, "W/S: İleri-Geri • A/D: Direksiyon • Fare: Kamera • E: İn/Bin\nSpace: El freni • X: Sürüş • L: Diferansiyel • T: Çekiş • B: ABS\nG: Vites kutusu • Q/Z: Vites • V: Hava • H: Onar • F: Yakıt • R: Sıfırla", 11, UiTheme.COLOR_MUTED)
-
-	_minimap = Minimap.new()
-	_minimap.position = Vector2(1028.0, 16.0)
-	_minimap.size = Minimap.MAP_SIZE
-	add_child(_minimap)

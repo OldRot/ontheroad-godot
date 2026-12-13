@@ -7,8 +7,7 @@ var _lab: Node
 var _status_label: Label
 var _transfer_label: Label
 var _wheel_labels: Array[Label] = []
-var _rpm_bar: ProgressBar
-var _rpm_fill: StyleBoxFlat
+var _speedometer: Speedometer
 
 func _ready() -> void:
 	_vehicle = get_parent().get_node("SUV") as OffroadSUV
@@ -23,19 +22,14 @@ func _process(_delta: float) -> void:
 	var wheel_states: Array = lab_snapshot.get("wheel_states", [])
 	var gear := int(vehicle_snapshot.get("gear", 0))
 	var gear_text := "R" if gear < 0 else ("N" if gear == 0 else str(gear))
-	_status_label.text = "%03d km/h  •  GEAR %s  •  %d RPM\nSURFACE %s  •  %s  •  TC %s  •  DIFF %s" % [
-		roundi(float(vehicle_snapshot.get("speed_kmh", 0.0))),
-		gear_text,
-		roundi(float(vehicle_snapshot.get("engine_rpm", 0.0))),
+	if _speedometer != null:
+		_speedometer.set_values(float(vehicle_snapshot.get("speed_kmh", 0.0)), float(vehicle_snapshot.get("engine_rpm", 0.0)), gear_text, _vehicle.is_handbrake_engaged())
+	_status_label.text = "%s  •  %s  •  TC %s  •  DIFF %s" % [
 		str(vehicle_snapshot.get("surface", "grass")).to_upper(),
 		str(vehicle_snapshot.get("drive_mode", "4WD")),
 		"ON" if bool(vehicle_snapshot.get("traction_control", true)) else "OFF",
 		"LOCK" if bool(vehicle_snapshot.get("diff_lock", false)) else "OPEN",
 	]
-	var rpm := float(vehicle_snapshot.get("engine_rpm", 0.0))
-	if _rpm_bar != null:
-		_rpm_bar.value = rpm
-		_rpm_fill.bg_color = UiTheme.COLOR_WARN if rpm >= 3150.0 else UiTheme.COLOR_ACCENT
 	var load_transfer := float(vehicle_snapshot.get("load_transfer", 0.0))
 	var transfer_direction := "NEUTRAL"
 	if load_transfer > 0.01:
@@ -65,33 +59,28 @@ func _process(_delta: float) -> void:
 		]
 
 func _build_hud() -> void:
-	var column := UiTheme.panel_column(self, Vector2(16.0, 16.0), 408.0, UiTheme.COLOR_ACCENT)
-	UiTheme.make_label(column, "VEHICLE PHYSICS LAB", 22, UiTheme.COLOR_ACCENT)
-	UiTheme.separator(column, UiTheme.COLOR_ACCENT)
+	# Sol üst: ince başlık şeridi
+	var chip := UiTheme.panel_column(self, Vector2(16.0, 14.0), 320.0, UiTheme.COLOR_ACCENT)
+	UiTheme.make_label(chip, "VEHICLE PHYSICS LAB", 13, UiTheme.COLOR_ACCENT)
+	_status_label = UiTheme.make_label(chip, "ROAD  •  4WD  •  TC ON  •  DIFF OPEN", 12, UiTheme.COLOR_MUTED)
 
-	_status_label = UiTheme.make_label(column, "000 km/h  •  GEAR N  •  850 RPM", 17, UiTheme.COLOR_TEXT)
-	_rpm_bar = ProgressBar.new()
-	_rpm_bar.min_value = 0.0
-	_rpm_bar.max_value = 4200.0
-	_rpm_bar.value = 850.0
-	_rpm_bar.show_percentage = false
-	_rpm_bar.custom_minimum_size = Vector2(0.0, 10.0)
-	var bar_bg := StyleBoxFlat.new()
-	bar_bg.bg_color = Color(0.10, 0.14, 0.17, 0.95)
-	bar_bg.set_corner_radius_all(5)
-	_rpm_fill = StyleBoxFlat.new()
-	_rpm_fill.bg_color = UiTheme.COLOR_ACCENT
-	_rpm_fill.set_corner_radius_all(5)
-	_rpm_bar.add_theme_stylebox_override("background", bar_bg)
-	_rpm_bar.add_theme_stylebox_override("fill", _rpm_fill)
-	column.add_child(_rpm_bar)
+	# Sağ alt: gösterge paneli (hız halkası + RPM yayı + vites)
+	_speedometer = Speedometer.new()
+	_speedometer.position = Vector2(1002.0, 516.0)
+	_speedometer.size = Vector2(260.0, 180.0)
+	add_child(_speedometer)
 
-	_transfer_label = UiTheme.make_label(column, "LOAD +0.00 → NEUTRAL  •  TRACTION 0.00  •  SLIP 0.00", 14, UiTheme.COLOR_WARN)
-
+	# Sol alt: telemetri paneli
+	var column := UiTheme.panel_column(self, Vector2(16.0, 478.0), 460.0)
+	_transfer_label = UiTheme.make_label(column, "LOAD +0.00 → NEUTRAL  •  TRACTION 0.00  •  SLIP 0.00", 13, UiTheme.COLOR_WARN)
 	UiTheme.separator(column)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 2)
+	column.add_child(grid)
 	for wheel_name in WHEEL_NAMES:
-		var wheel_label := UiTheme.make_label(column, "%s  AIRBORNE  GRIP 0.00  SLIP 0.00" % wheel_name, 13, UiTheme.COLOR_WARN)
+		var wheel_label := UiTheme.make_label(grid, "%s  AIRBORNE  GRIP 0.00  SLIP 0.00" % wheel_name, 12, UiTheme.COLOR_WARN)
 		_wheel_labels.append(wheel_label)
-
 	UiTheme.separator(column)
-	UiTheme.make_label(column, "WASD/Oklar: Sürüş  •  Space: El freni  •  R: Sıfırla\nX: Sürüş modu  •  L: Diferansiyel  •  T: Çekiş  •  B: ABS  •  G: Manuel  •  Q/Z: Vites", 11, UiTheme.COLOR_MUTED)
+	UiTheme.make_label(column, "WASD Sürüş  •  Space El Freni  •  R Sıfırla  •  X/L/T/B/G/Q/Z Sistemler", 11, UiTheme.COLOR_MUTED)
