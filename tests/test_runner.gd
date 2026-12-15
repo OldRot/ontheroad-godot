@@ -102,6 +102,10 @@ func _run_tests() -> void:
 		_assert_true(atmospheric_fog != null, "atmospheric fog particle system exists")
 		if atmospheric_fog != null:
 			_assert_true(atmospheric_fog.emitting, "atmospheric fog activates in fog weather")
+		var fog_bank := weather_system.get_node_or_null("FogBank")
+		_assert_true(fog_bank != null, "fog bank visual exists")
+		if fog_bank != null:
+			_assert_true(bool(fog_bank.visible), "fog bank becomes visible in fog weather")
 		var environment := weather_system.get_node_or_null("WorldEnvironment") as WorldEnvironment
 		_assert_true(environment != null and environment.environment.fog_density > 0.02, "environment applies fog density")
 		var environment_snapshot: Dictionary = weather_system.call("get_environment_snapshot")

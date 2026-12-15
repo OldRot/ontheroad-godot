@@ -48,6 +48,7 @@ var _rain: CPUParticles3D
 var _snow: CPUParticles3D
 var _atmospheric_fog: CPUParticles3D
 var _atmospheric_fog_material: StandardMaterial3D
+var _fog_bank: MeshInstance3D
 var _rain_material: StandardMaterial3D
 var _snow_material: StandardMaterial3D
 var _surface_materials: Array[ShaderMaterial] = []
@@ -65,6 +66,7 @@ func _ready() -> void:
 	_build_stars()
 	_build_precipitation()
 	_build_atmospheric_fog()
+	_build_fog_bank()
 	_apply_weather("sunny", true)
 
 func _process(delta: float) -> void:
@@ -358,6 +360,22 @@ func _build_atmospheric_fog() -> void:
 	_atmospheric_fog.emitting = false
 	add_child(_atmospheric_fog)
 
+func _build_fog_bank() -> void:
+	_fog_bank = MeshInstance3D.new()
+	_fog_bank.name = "FogBank"
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(180.0, 0.6, 180.0)
+	_fog_bank.mesh = mesh
+	_fog_bank.position = Vector3(0.0, 0.4, 0.0)
+	var material := StandardMaterial3D.new()
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = Color(0.78, 0.82, 0.84, 0.22)
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_fog_bank.material_override = material
+	_fog_bank.visible = false
+	add_child(_fog_bank)
+
 func _set_weather_targets(weather_name: String) -> void:
 	match weather_name:
 		"sunny":
@@ -476,6 +494,12 @@ func _apply_atmosphere() -> void:
 	_sun.rotation_degrees = Vector3(-sun_elevation, sun_azimuth, 0.0)
 	_moon.light_energy = night * 0.32 * (1.0 - overcast * 0.75)
 	_environment.ambient_light_energy = lerpf(0.95, 0.50, overcast) * lerpf(0.16, 1.0, daylight)
+	if _fog_bank != null:
+		var fog_visible := fog_density > 0.003 or atmospheric_fog_strength > 0.15
+		_fog_bank.visible = fog_visible
+		var fog_material := _fog_bank.material_override as StandardMaterial3D
+		if fog_material != null:
+			fog_material.albedo_color.a = clampf((fog_density - 0.003) * 8.0 + atmospheric_fog_strength * 0.2, 0.0, 0.45)
 	if _stars != null:
 		_stars.visible = night > 0.38
 	var cloud_amount := clampf(0.26 + overcast * 0.72, 0.0, 1.0)
