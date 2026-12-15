@@ -65,6 +65,8 @@ func _run_tests() -> void:
 		_assert_true(lod_body != null, "Blender LOD body is loaded")
 		if high_body != null:
 			_assert_true(high_body.find_children("*", "MeshInstance3D", true, false).size() >= 80, "high-detail body contains substantial geometry")
+			for accessory_name in ["RoofRack", "JerryCan", "SpareCarrier"]:
+				_assert_true(high_body.get_node_or_null(accessory_name) != null, "SUV accessory %s is attached" % accessory_name)
 		_assert_true(lod_body != null and not lod_body.visible, "LOD body starts hidden")
 		visual.call("set_lod", true)
 		_assert_true(lod_body != null and lod_body.visible and not high_body.visible, "LOD body replaces high-detail body")

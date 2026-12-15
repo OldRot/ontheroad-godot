@@ -4,6 +4,9 @@ extends Node3D
 const BODY_HIGH_SCENE: PackedScene = preload("res://assets/vehicle/offroad_suv_body_high.glb")
 const BODY_LOD_SCENE: PackedScene = preload("res://assets/vehicle/offroad_suv_body_lod.glb")
 const WHEEL_SCENE: PackedScene = preload("res://assets/vehicle/offroad_suv_wheel.glb")
+const ROOF_RACK_SCENE: PackedScene = preload("res://assets/vehicle/accessories/roof_rack.glb")
+const JERRY_CAN_SCENE: PackedScene = preload("res://assets/vehicle/accessories/jerry_can.glb")
+const SPARE_CARRIER_SCENE: PackedScene = preload("res://assets/vehicle/accessories/spare_carrier.glb")
 const DIRTY_SHADER: Shader = preload("res://shaders/vehicle_dirty.gdshader")
 const TIRE_MUD_SHADER: Shader = preload("res://shaders/vehicle_tire_mud.gdshader")
 const LOD_DISTANCE := 38.0
@@ -35,6 +38,9 @@ func build_visual() -> void:
 	_doors = VehicleDoors.new()
 	add_child(_doors)
 	_doors.build(_high_body)
+	_attach_accessory(ROOF_RACK_SCENE, "RoofRack", Vector3(0.0, 2.95, 0.0))
+	_attach_accessory(JERRY_CAN_SCENE, "JerryCan", Vector3(1.35, 0.4, 1.9))
+	_attach_accessory(SPARE_CARRIER_SCENE, "SpareCarrier", Vector3(0.0, 0.5, 3.2))
 
 func build_wheel_visual(parent: Node3D, wheel_index := -1) -> void:
 	var wheel_visual := WHEEL_SCENE.instantiate()
@@ -141,6 +147,14 @@ func set_wheel_mud(wheel_index: int, mud: float) -> void:
 		return
 	for tire in _wheel_materials[wheel_index] as Array:
 		(tire as ShaderMaterial).set_shader_parameter("mud_amount", clampf(float(mud), 0.0, 1.0))
+
+func _attach_accessory(scene: PackedScene, accessory_name: String, position: Vector3) -> void:
+	if scene == null:
+		return
+	var instance := scene.instantiate()
+	instance.name = accessory_name
+	instance.position = position
+	_high_body.add_child(instance)
 
 func get_doors() -> VehicleDoors:
 	return _doors
