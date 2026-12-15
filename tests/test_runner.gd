@@ -24,6 +24,8 @@ func _run_tests() -> void:
 	var terrain := scene.get_node_or_null("OpenWorldTerrain")
 	_assert_true(terrain != null and terrain.get_node_or_null("EskiAntenStructure") != null, "antenna landmark has a terrain structure")
 	_assert_true(terrain != null and terrain.get_node_or_null("HaritaIstasyonuStructure") != null, "station landmark has a terrain structure")
+	var route_markers := terrain.get_node_or_null("RouteMarkers") if terrain != null else null
+	_assert_true(route_markers != null and route_markers.get_child_count() >= 6, "open world has a route marker set")
 
 	var vehicle: VehicleBody3D = scene.get_node_or_null("SUV")
 	_assert_true(vehicle != null, "SUV exists")

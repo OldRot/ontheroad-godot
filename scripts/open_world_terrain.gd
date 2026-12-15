@@ -23,6 +23,7 @@ func _ready() -> void:
 	_add_mountains()
 	_add_pond()
 	_add_landmark_structures()
+	_add_route_markers()
 	_add_grass_tufts()
 	_add_rocks_and_bushes()
 	_add_trails()
@@ -74,6 +75,43 @@ func _add_station_site() -> void:
 	_add_visual_box(root, "StationRoof", Vector3(11.0, 0.3, 7.0), Vector3(0.0, 4.15, 0.0), Color(0.55, 0.32, 0.20), true)
 	_add_visual_box(root, "StationSignPost", Vector3(0.25, 2.4, 0.25), Vector3(7.5, 1.2, 4.5), Color(0.36, 0.27, 0.18), true)
 	_add_visual_box(root, "StationSignBoard", Vector3(2.2, 0.9, 0.12), Vector3(7.5, 2.2, 4.5), Color(0.85, 0.68, 0.28))
+
+func _add_route_markers() -> void:
+	var root := Node3D.new()
+	root.name = "RouteMarkers"
+	add_child(root)
+	var points := [
+		Vector3(34.0, 0.0, 142.0),
+		Vector3(-20.0, 0.0, 90.0),
+		Vector3(-80.0, 0.0, 40.0),
+		Vector3(-120.0, 0.0, -10.0),
+		Vector3(-168.0, 0.0, -14.0),
+	]
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.95, 0.78, 0.20)
+	mat.emission_enabled = true
+	mat.emission = Color(0.95, 0.78, 0.20)
+	mat.emission_energy_multiplier = 0.6
+	for i in range(points.size()):
+		var p: Vector3 = points[i]
+		var post := MeshInstance3D.new()
+		post.name = "RouteMarker_%d" % i
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.12
+		cyl.bottom_radius = 0.18
+		cyl.height = 1.6
+		post.mesh = cyl
+		post.position = p + Vector3(0.0, 0.8, 0.0)
+		post.material_override = mat
+		root.add_child(post)
+		var cap := MeshInstance3D.new()
+		cap.name = "RouteMarkerCap_%d" % i
+		var sphere := SphereMesh.new()
+		sphere.radius = 0.22
+		cap.mesh = sphere
+		cap.position = p + Vector3(0.0, 1.8, 0.0)
+		cap.material_override = mat
+		root.add_child(cap)
 
 func _add_visual_box(parent: Node3D, box_name: String, size: Vector3, offset: Vector3, color: Color, collide := false, emission_energy := 0.0) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
