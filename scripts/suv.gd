@@ -510,6 +510,29 @@ func _build_cockpit() -> void:
 	steering_column.rotation.x = 0.95
 	steering_column.material_override = plastic
 	_visual.add_child(steering_column)
+	# Sun visors: small pads hanging from the roof above the windshield.
+	for visor_x in [-0.22, 0.22]:
+		var visor := MeshInstance3D.new()
+		visor.name = "SunVisor_L" if visor_x < 0.0 else "SunVisor_R"
+		var visor_mesh := BoxMesh.new()
+		visor_mesh.size = Vector3(0.20, 0.025, 0.10)
+		visor.mesh = visor_mesh
+		visor.position = Vector3(visor_x, 1.20, 0.92)
+		visor.rotation.x = 0.55
+		visor.material_override = plastic
+		_visual.add_child(visor)
+	# A-pillars: thin posts framing the windshield.
+	for pillar_x in [-0.78, 0.78]:
+		var pillar := MeshInstance3D.new()
+		pillar.name = "APillar_L" if pillar_x < 0.0 else "APillar_R"
+		var pillar_mesh := BoxMesh.new()
+		pillar_mesh.size = Vector3(0.05, 0.55, 0.06)
+		pillar.mesh = pillar_mesh
+		pillar.position = Vector3(pillar_x, 0.95, 1.05)
+		pillar.rotation.x = 0.35
+		pillar.rotation.z = signf(pillar_x) * 0.18
+		pillar.material_override = plastic
+		_visual.add_child(pillar)
 	_build_gauge_cluster(plastic, chrome)
 	var screen_frame := MeshInstance3D.new()
 	var screen_frame_mesh := BoxMesh.new()
