@@ -14,6 +14,7 @@ Bu liste prototipte uygulanmış geliştirme maddelerini tek kaynakta gösterir.
 8. [x] Bağımsız lastik patlaması ve basınç kaybı.
 9. [x] Yüzeye göre yuvarlanma direnci.
 10. [x] Lastik onarımı, temizliği ve görsel çamur kaplaması.
+11. [x] Islak zemin ve kar tutuş kaybı (yüzeye göre katsayı).
 
 ## 20 Araba Geliştirmesi
 
@@ -37,6 +38,11 @@ Bu liste prototipte uygulanmış geliştirme maddelerini tek kaynakta gösterir.
 18. [x] Kilometre sayacı ve tur mesafesi.
 19. [x] HUD telemetri göstergeleri.
 20. [x] Prosedürel motor, zemin, kayma ve çarpma sesleri.
+21. [x] Motor ısı modeli: yüke bağlı ısınma, aşırı ısıda güç kaybı ve motor hasarı.
+22. [x] Yakıt bitince motor durması; yakıt eklenince yeniden çalışması.
+23. [x] Yokuş desteği: gaz yokken aracın kaymadan durması.
+24. [x] Motor freni: gaz bırakılınca hıza bağlı hafif yavaşlama.
+25. [x] Sürüş uyarıları: yakıt, motor ısısı, hasar, patlak lastik ve servis noktası.
 
 ## Kontroller
 

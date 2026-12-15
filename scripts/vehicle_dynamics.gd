@@ -22,6 +22,12 @@ const CORNERING_GRIP_DEMAND_MAX := 0.34
 const CORNERING_SPEED_REFERENCE_KMH := 80.0
 const TRACTION_CONTROL_SLIP_THRESHOLD := 0.35
 const TRACTION_CONTROL_MIN_FACTOR := 0.48
+const IDLE_TEMPERATURE := 78.0
+const OVERHEAT_TEMP := 110.0
+const OVERHEAT_CRITICAL := 126.0
+const OVERHEAT_POWER_FACTOR := 0.55
+const ENGINE_BRAKE_FORCE := 7.0
+const STATIONARY_HOLD_SPEED := 0.6
 
 var gear := 0
 var drive_mode := "4WD"
@@ -50,6 +56,8 @@ var rear_grip_bias := 1.0
 var load_transfer := 0.0
 var cornering_grip_demand := 0.0
 var max_wheel_slip := 0.0
+var overheat := 0.0
+var engine_stalled := false
 var shift_count := 0
 var reset_count := 0
 var _steering_angle := 0.0
@@ -70,16 +78,22 @@ func step(
         throttle = maxf(throttle, clampf(cruise_error / 15.0, 0.0, 1.0))
     odometer += speed_mps * delta
     trip_distance += speed_mps * delta
-    if fuel > 0.0 and throttle > 0.0:
-        fuel = maxf(0.0, fuel - (0.12 + throttle * 0.38 + absf(forward_speed_mps) * 0.008) * delta)
+    if fuel > 0.0:
+        var moving := speed_mps >= 2.0
+        var idle_burn := 0.05 if moving else 0.0
+        var rolling_burn := absf(forward_speed_mps) * 0.007 if moving else 0.0
+        fuel = maxf(0.0, fuel - (idle_burn + throttle * 0.34 + rolling_burn) * delta)
 
     _update_longitudinal_acceleration(delta, forward_speed_mps)
     _update_load_transfer()
     _update_gear(delta, forward_speed_mps, throttle)
     _update_engine_rpm(delta, forward_speed_mps, maxf(throttle, reverse_input))
-    var cooling := (92.0 - engine_temperature) * 0.08
-    engine_temperature = clampf(engine_temperature + (engine_rpm * 0.012 + throttle * 18.0 - cooling) * delta, 70.0, 135.0)
-    if absf(forward_speed_mps) < 0.5 and throttle < 0.05 and gearbox_mode == "AUTO":
+    _update_engine_temperature(delta, throttle)
+    # A dry tank stops the engine: no idle, no gear, no drive force until refuel.
+    engine_stalled = fuel <= 0.0
+    if engine_stalled:
+        gear = 0
+    elif absf(forward_speed_mps) < 0.5 and throttle < 0.05 and gearbox_mode == "AUTO":
         gear = 0
 
     var command := _build_drive_command(
@@ -118,6 +132,9 @@ func _build_drive_command(
     var torque_curve := 0.72 + 0.28 * sin(clampf(engine_rpm / MAX_RPM, 0.0, 1.0) * PI)
     var damage_factor := 1.0 - engine_damage * 0.65
     var fuel_factor := 1.0 if fuel > 0.0 else 0.0
+    # Heat loss of power: an overheated engine pulls timing and delivers less force.
+    var thermal_factor := lerpf(1.0, OVERHEAT_POWER_FACTOR, overheat)
+    var power_factor := damage_factor * fuel_factor * thermal_factor
     cornering_grip_demand = clampf(
         absf(steering_input) * (speed_kmh / CORNERING_SPEED_REFERENCE_KMH) * CORNERING_GRIP_DEMAND_MAX,
         0.0,
@@ -128,14 +145,22 @@ func _build_drive_command(
     max_wheel_slip = float(traction_snapshot.get("max_slip", 0.0))
     var engine_force := 0.0
     var brake_force := BRAKE_FORCE * 0.18
+    # Hill hold: with no pedal pressed a standing vehicle is braked hard enough
+    # to stay parked on a slope instead of creeping away.
+    var coasting := throttle < 0.02 and reverse_input < 0.02
+    if coasting and absf(forward_speed_mps) < STATIONARY_HOLD_SPEED:
+        brake_force = BRAKE_FORCE * 2.2
+    elif coasting and forward_speed_mps > 1.5 and gear > 0:
+        # Engine braking gives a light, speed-dependent deceleration off throttle.
+        brake_force = BRAKE_FORCE * 0.18 + ENGINE_BRAKE_FORCE * clampf(forward_speed_mps / 14.0, 0.0, 1.0)
 
     if throttle > 0.0 and gear > 0:
-        engine_force = MAX_ENGINE_FORCE * throttle * gear_ratio * torque_curve * damage_factor * fuel_factor * traction_factor
+        engine_force = MAX_ENGINE_FORCE * throttle * gear_ratio * torque_curve * power_factor * traction_factor
     elif reverse_input > 0.0:
         if forward_speed_mps > 0.4:
             brake_force = BRAKE_FORCE
         else:
-            engine_force = -REVERSE_ENGINE_FORCE * reverse_input * damage_factor * fuel_factor * traction_factor
+            engine_force = -REVERSE_ENGINE_FORCE * reverse_input * power_factor * traction_factor
 
     if reverse_input > 0.0 and forward_speed_mps < -0.4:
         brake_force = BRAKE_FORCE * 0.18
@@ -202,6 +227,19 @@ func _update_longitudinal_acceleration(delta: float, forward_speed: float) -> vo
         clampf(delta * LONGITUDINAL_ACCELERATION_FILTER, 0.0, 1.0)
     )
 
+func _update_engine_temperature(delta: float, throttle: float) -> void:
+    var rpm_load := clampf(engine_rpm / MAX_RPM, 0.0, 1.0)
+    var heat_target := IDLE_TEMPERATURE + throttle * 9.0 + rpm_load * 12.0 + engine_damage * 26.0
+    var heat_rate := 3.2 if heat_target > engine_temperature else 1.4
+    engine_temperature = move_toward(engine_temperature, heat_target, heat_rate * delta)
+    overheat = clampf(
+        (engine_temperature - OVERHEAT_TEMP) / maxf(1.0, OVERHEAT_CRITICAL - OVERHEAT_TEMP),
+        0.0,
+        1.0
+    )
+    if overheat > 0.0:
+        engine_damage = clampf(engine_damage + overheat * 0.0025 * delta, 0.0, 1.0)
+
 func _update_load_transfer() -> void:
     var normalized_acceleration := clampf(longitudinal_acceleration / 6.0, -1.0, 1.0)
     load_transfer = normalized_acceleration * LOAD_TRANSFER_MAX
@@ -209,6 +247,10 @@ func _update_load_transfer() -> void:
     rear_grip_bias = clampf(1.0 + load_transfer, MIN_AXLE_GRIP_BIAS, MAX_AXLE_GRIP_BIAS)
 
 func _update_engine_rpm(delta: float, forward_speed: float, engine_load: float) -> void:
+    if fuel <= 0.0:
+        # No fuel: the engine cannot hold idle, so RPM falls to a stop.
+        engine_rpm = maxf(0.0, engine_rpm - 900.0 * delta)
+        return
     var gear_speed_factor := 1.0
     if gear > 0 and gear <= GEAR_RATIOS.size():
         var gear_progress := float(gear - 1) / float(maxi(1, GEAR_RATIOS.size() - 1))
@@ -265,6 +307,9 @@ func repair_vehicle(wheel_states: Array) -> void:
     damage = 0.0
     engine_damage = 0.0
     fuel = MAX_FUEL
+    engine_temperature = IDLE_TEMPERATURE + 4.0
+    overheat = 0.0
+    engine_stalled = false
     repair_count += 1
     for wheel_state in wheel_states:
         wheel_state.repair()
@@ -305,7 +350,9 @@ func reset() -> void:
     transmission_shift_timer = 0.0
     drivetrain_efficiency = 0.88
     abs_enabled = true
-    engine_temperature = 82.0
+    engine_temperature = IDLE_TEMPERATURE + 4.0
+    overheat = 0.0
+    engine_stalled = false
     longitudinal_acceleration = 0.0
     traction_factor = 0.0
     front_grip_bias = 1.0
@@ -342,6 +389,10 @@ func get_snapshot(speed_kmh: float, current_surface: String) -> Dictionary:
         "drivetrain_efficiency": drivetrain_efficiency,
         "abs_enabled": abs_enabled,
         "engine_temperature": engine_temperature,
+        "overheat": overheat,
+        "engine_stalled": engine_stalled,
+        "temperature_warning": engine_temperature >= OVERHEAT_TEMP - 5.0,
+        "thermal_power_factor": lerpf(1.0, OVERHEAT_POWER_FACTOR, overheat),
         "collision_count": collision_count,
         "traction_factor": traction_factor,
         "front_grip_bias": front_grip_bias,

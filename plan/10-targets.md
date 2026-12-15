@@ -14,7 +14,7 @@ Motor, lastik, telemetri gibi **derin detaylar yalnızca laboratuvara / admin g�
 | 7 | 1. şahıs kokpit kamerası + dönen direksiyon (önceki tur) | Mekanik / Kamera | ✅ |
 | 8 | Servis noktaları: kamp + istasyonda yakıt/onarım (önceki tur) | Mekanik | ✅ |
 | 9 | Dokunmatik sürüş kontrolleri (önceki tur) | Kontrol | ✅ |
-| 10 | Oyuncu testi ile keep/kill kararı (BRIEF) + export preset'leri | Doğrulama / Yayın | Kısmen: Windows preset + build doğrulandı (OT.exe 104 MB + OT.pck 2,1 MB); Android preset'i hazır, APK için Gradle indirmesi gerekir (>10 MB sınırı) |
+| 10 | Oyuncu testi ile keep/kill kararı (BRIEF) + export preset'leri | Doğrulama / Yayın | Kısmen: Windows preset + build doğrulandı (OT.exe 104 MB + OT.pck 2,8 MB, 2026-12-14); Android preset'i hazır, APK için Gradle indirmesi gerekir (>10 MB sınırı) |
 
 ## Bu turun teslimleri (1–6)
 

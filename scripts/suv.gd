@@ -100,9 +100,14 @@ func _update_wheel_states(delta: float) -> void:
 	var speed := linear_velocity.length()
 	var surface_counts := {}
 	var rain := 0.0
+	var wetness := 0.0
+	var snow := 0.0
 	var weather := _get_weather_system()
 	if weather != null:
-		rain = float(weather.get_weather_snapshot().get("rain", 0.0))
+		var weather_snapshot: Dictionary = weather.get_weather_snapshot()
+		rain = float(weather_snapshot.get("rain", 0.0))
+		wetness = float(weather_snapshot.get("wetness", 0.0))
+		snow = float(weather_snapshot.get("snow", 0.0))
 	for index in range(_wheel_states.size()):
 		var wheel := _get_wheel_by_index(index)
 		if wheel == null:
@@ -110,7 +115,7 @@ func _update_wheel_states(delta: float) -> void:
 		var detected_surface := _detect_wheel_surface(wheel)
 		_wheel_states[index].update(delta, wheel, detected_surface, speed)
 		if weather != null:
-			_wheel_states[index].apply_rain(delta, rain, detected_surface)
+			_wheel_states[index].apply_rain(delta, rain, detected_surface, wetness, snow)
 		if _wheel_states[index].contact:
 			surface_counts[detected_surface] = int(surface_counts.get(detected_surface, 0)) + 1
 	var dominant_surface := _current_surface
@@ -1107,13 +1112,15 @@ func _apply_brake_distribution(reverse_input: float, speed_kmh: float) -> void:
 		return
 	var front_force := BRAKE_FORCE * 0.62
 	var rear_force := BRAKE_FORCE * 0.38
+	# ABS only modulates the brakes while the vehicle is rolling fast enough for a
+	# wheel to lock; below that threshold full braking pressure is safe and useful.
+	var abs_modulating := bool(_mechanics.abs_enabled) and speed_kmh > 12.0
 	var wheel_index := 0
 	for child in get_children():
 		if child is VehicleWheel3D:
-			var locked: bool = bool(_mechanics.abs_enabled)
 			var child_force := front_force if wheel_index >= 2 else rear_force
-			if locked:
-				child_force *= 0.62
+			if abs_modulating:
+				child_force *= 0.72
 			child.brake = child_force
 			wheel_index += 1
 

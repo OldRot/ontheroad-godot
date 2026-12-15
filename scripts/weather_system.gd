@@ -2,6 +2,7 @@ class_name WeatherSystem
 extends Node3D
 
 const WEATHER_ORDER := ["sunny", "cloudy", "rain", "storm", "snow", "fog"]
+const SKY_SHADER := preload("res://shaders/sky_weather.gdshader")
 const MAX_FOG_DENSITY := 0.022
 const LIGHTNING_SEED := 20260712
 const WEATHER_LABELS := {
@@ -37,7 +38,7 @@ var _atmosphere_profile := "clear"
 var day_night_cycle := DayNightCycle.new()
 
 var _environment: Environment
-var _sky_material: PhysicalSkyMaterial
+var _sky_material: ShaderMaterial
 var _sun: DirectionalLight3D
 var _fill: DirectionalLight3D
 var _lightning: OmniLight3D
@@ -49,7 +50,6 @@ var _atmospheric_fog: CPUParticles3D
 var _atmospheric_fog_material: StandardMaterial3D
 var _rain_material: StandardMaterial3D
 var _snow_material: StandardMaterial3D
-var _clouds: Array[Sprite3D] = []
 var _surface_materials: Array[ShaderMaterial] = []
 var _tree_materials: Array[ShaderMaterial] = []
 var _transition_speed := 1.35
@@ -63,7 +63,6 @@ func _ready() -> void:
 	_build_environment()
 	_build_lights()
 	_build_stars()
-	_build_clouds()
 	_build_precipitation()
 	_build_atmospheric_fog()
 	_apply_weather("sunny", true)
@@ -82,10 +81,6 @@ func _process(delta: float) -> void:
 	_apply_surface_wetness()
 	_apply_surface_friction()
 	_apply_tree_wind()
-	for cloud in _clouds:
-		cloud.position.x += delta * 2.2
-		if cloud.position.x > 760.0:
-			cloud.position.x = -760.0
 	_update_lightning(delta)
 
 func set_weather(weather_name: String) -> void:
@@ -161,12 +156,28 @@ func _build_environment() -> void:
 	_environment = Environment.new()
 	_environment.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
-	_sky_material = PhysicalSkyMaterial.new()
+	_sky_material = ShaderMaterial.new()
+	_sky_material.shader = SKY_SHADER
 	sky.sky_material = _sky_material
+	# A shader sky is rendered once by default; realtime keeps the cloud drift and
+	# the weather-driven colours updating, and refreshes the ambient light.
+	sky.process_mode = Sky.PROCESS_MODE_REALTIME
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	_environment.sky = sky
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	_environment.ambient_light_energy = 0.55
-	_environment.tonemap_mode = Environment.TONE_MAPPER_AGX
+	_environment.ambient_light_energy = 0.95
+	_environment.tonemap_mode = Environment.TONE_MAPPER_ACES
+	_environment.tonemap_exposure = 0.92
+	_environment.glow_enabled = true
+	_environment.glow_intensity = 0.55
+	_environment.glow_strength = 1.0
+	_environment.glow_bloom = 0.06
+	_environment.glow_hdr_threshold = 1.0
+	_environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	_environment.adjustment_enabled = true
+	_environment.adjustment_brightness = 1.02
+	_environment.adjustment_contrast = 1.05
+	_environment.adjustment_saturation = 1.10
 	_environment.fog_enabled = true
 	_environment.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	_environment.fog_density = 0.004
@@ -184,8 +195,13 @@ func _build_lights() -> void:
 	_sun.light_energy = 1.15
 	_sun.light_color = Color(1.0, 0.94, 0.82)
 	_sun.shadow_enabled = true
-	_sun.directional_shadow_max_distance = 140.0
-	_sun.directional_shadow_fade_start = 70.0
+	_sun.add_to_group("sun_light")
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	_sun.directional_shadow_max_distance = 180.0
+	_sun.directional_shadow_fade_start = 0.8
+	_sun.shadow_bias = 0.03
+	_sun.shadow_normal_bias = 1.2
+	_sun.light_angular_distance = 0.5
 	add_child(_sun)
 
 	_fill = DirectionalLight3D.new()
@@ -238,33 +254,6 @@ func _build_stars() -> void:
 		_stars.add_child(star)
 	_stars.visible = false
 	add_child(_stars)
-
-func _build_clouds() -> void:
-	var gradient := Gradient.new()
-	gradient.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
-	gradient.colors = PackedColorArray([
-		Color(1.0, 1.0, 1.0, 0.85),
-		Color(1.0, 1.0, 1.0, 0.40),
-		Color(1.0, 1.0, 1.0, 0.0),
-	])
-	var cloud_texture := GradientTexture2D.new()
-	cloud_texture.gradient = gradient
-	cloud_texture.width = 256
-	cloud_texture.height = 256
-	cloud_texture.fill = GradientTexture2D.FILL_RADIAL
-	cloud_texture.fill_from = Vector2(0.5, 0.5)
-	cloud_texture.fill_to = Vector2(1.0, 0.5)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 60606
-	for index in range(9):
-		var cloud := Sprite3D.new()
-		cloud.name = "Cloud_%d" % index
-		cloud.texture = cloud_texture
-		cloud.pixel_size = rng.randf_range(0.7, 1.3)
-		cloud.position = Vector3(rng.randf_range(-700.0, 700.0), rng.randf_range(125.0, 185.0), rng.randf_range(-700.0, 700.0))
-		cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_clouds.append(cloud)
-		add_child(cloud)
 
 func _build_precipitation() -> void:
 	_rain = CPUParticles3D.new()
@@ -375,14 +364,14 @@ func _set_weather_targets(weather_name: String) -> void:
 			target_wetness = 0.0
 			target_rain_strength = 0.0
 			target_snow_strength = 0.0
-			target_fog_density = 0.001
+			target_fog_density = 0.00028
 			target_atmospheric_fog_strength = 0.0
 			target_wind_strength = 0.35
 		"cloudy":
 			target_wetness = 0.08
 			target_rain_strength = 0.0
 			target_snow_strength = 0.0
-			target_fog_density = 0.003
+			target_fog_density = 0.0008
 			target_atmospheric_fog_strength = 0.12
 			target_wind_strength = 0.65
 		"rain":
@@ -429,23 +418,17 @@ func _apply_weather(weather_name: String, immediate: bool) -> void:
 func _apply_atmosphere() -> void:
 	var overcast := clampf(rain_strength + snow_strength + atmospheric_fog_strength * 0.7, 0.0, 1.0)
 	_atmosphere_profile = "fog" if target_weather == "fog" else ("storm" if target_weather == "storm" else "standard")
-	_sky_material.rayleigh_color = Color(0.30, 0.405, 0.60).lerp(Color(0.34, 0.38, 0.42), overcast)
-	_sky_material.mie_color = Color(0.69, 0.729, 0.812).lerp(Color(0.48, 0.52, 0.56), overcast)
-	_sky_material.ground_color = Color(0.18, 0.22, 0.17).lerp(Color(0.12, 0.14, 0.13), overcast)
-	_sky_material.turbidity = lerpf(2.5, 9.0, overcast)
-	_sky_material.rayleigh_coefficient = lerpf(1.7, 0.35, overcast)
-	_sky_material.mie_coefficient = lerpf(0.004, 0.012, overcast)
-	_sky_material.sun_disk_scale = lerpf(1.0, 1.45, overcast)
-	_sky_material.energy_multiplier = lerpf(1.0, 0.52, overcast)
-	_sun.light_energy = lerpf(1.15, 0.18, overcast)
+	_sun.light_energy = lerpf(1.80, 0.24, overcast)
 	_sun.light_color = Color(1.0, 0.94, 0.82).lerp(Color(0.70, 0.78, 0.88), overcast)
 	_fill.light_energy = lerpf(0.42, 0.62, overcast)
 	_environment.ambient_light_energy = lerpf(0.55, 0.36, overcast)
 	_environment.fog_density = fog_density
-	_environment.fog_light_color = Color(0.62, 0.68, 0.65).lerp(Color(0.46, 0.50, 0.53), overcast)
+	_environment.fog_light_color = Color(0.70, 0.77, 0.86).lerp(Color(0.46, 0.50, 0.53), overcast)
 	_environment.fog_light_energy = lerpf(0.75, 1.05, overcast)
 	_environment.fog_sun_scatter = lerpf(0.35, 0.08, overcast)
-	_environment.fog_sky_affect = lerpf(0.35, 0.75, overcast)
+	# A low value keeps the blue sky blue in clear weather; overcast weather
+	# still washes the sky toward the fog colour.
+	_environment.fog_sky_affect = lerpf(0.14, 0.70, overcast)
 	if _atmosphere_profile == "fog":
 		# Fog needs a distinct render-atmosphere profile, not only a HUD label.
 		# Keep the near vehicle readable while suppressing distant contrast.
@@ -454,24 +437,54 @@ func _apply_atmosphere() -> void:
 		_environment.fog_sun_scatter = 0.0
 		_environment.fog_sky_affect = 0.92
 	var hour := float(day_night_cycle.get_snapshot().get("hour", 8.0))
-	var daylight := clampf(sin((hour - 6.0) / 12.0 * PI), 0.0, 1.0)
+	var sun_progress := clampf((hour - 6.0) / 12.0, 0.0, 1.0)
+	# Daylight follows the sun height but switches quickly, so most of the day is
+	# bright and only the sunrise and sunset hours keep their warm low light.
+	var daylight := smoothstep(-0.02, 0.30, sin(sun_progress * PI))
 	var twilight := clampf(1.0 - absf(hour - 6.5) / 1.8, 0.0, 1.0)
 	twilight = maxf(twilight, clampf(1.0 - absf(hour - 18.0) / 1.8, 0.0, 1.0))
 	var night := 1.0 - daylight
-	var night_sky := Color(0.025, 0.055, 0.13)
-	_sky_material.rayleigh_color = _sky_material.rayleigh_color.lerp(night_sky, night * 0.88)
-	_sky_material.mie_color = _sky_material.mie_color.lerp(Color(0.10, 0.16, 0.30), night * 0.78)
-	_sky_material.ground_color = _sky_material.ground_color.lerp(Color(0.015, 0.025, 0.055), night * 0.82)
-	_sky_material.energy_multiplier = lerpf(_sky_material.energy_multiplier, 0.20, night * 0.88)
+
+	# Night blue -> day blue, with a warm band at dawn and dusk. Overcast pulls
+	# every colour toward neutral grey.
+	var day_top := Color(0.22, 0.50, 0.86)
+	var day_horizon := Color(0.58, 0.75, 0.90)
+	var dusk_top := Color(0.22, 0.28, 0.54)
+	var dusk_horizon := Color(0.98, 0.52, 0.26)
+	var night_top := Color(0.020, 0.040, 0.100)
+	var night_horizon := Color(0.070, 0.110, 0.200)
+	var top_color := night_top.lerp(day_top, daylight).lerp(dusk_top, twilight * 0.65)
+	var horizon_color := night_horizon.lerp(day_horizon, daylight).lerp(dusk_horizon, twilight * 0.80)
+	top_color = top_color.lerp(Color(0.34, 0.38, 0.42), overcast * 0.85)
+	horizon_color = horizon_color.lerp(Color(0.54, 0.57, 0.60), overcast * 0.75)
+	_sky_material.set_shader_parameter("top_color", top_color)
+	_sky_material.set_shader_parameter("horizon_color", horizon_color)
+	_sky_material.set_shader_parameter("ground_color", Color(0.10, 0.12, 0.10).lerp(Color(0.16, 0.18, 0.15), daylight))
+	_sky_material.set_shader_parameter("sun_color", Color(1.0, 0.95, 0.85).lerp(Color(1.0, 0.55, 0.28), twilight * 0.85))
+	_sky_material.set_shader_parameter("haze", clampf(0.12 + overcast * 0.60 + twilight * 0.25, 0.0, 1.0))
+	_sky_material.set_shader_parameter("stars", clampf(night * 1.15 - 0.15, 0.0, 1.0))
+	_sky_material.set_shader_parameter("energy", lerpf(1.0, 0.62, overcast) * lerpf(0.22, 1.0, daylight))
 	_sun.light_energy *= lerpf(0.08, 1.0, daylight)
 	_sun.light_color = _sun.light_color.lerp(Color(1.0, 0.52, 0.26), twilight * 0.78)
+	# The sun travels across the sky with the day cycle. Low morning and evening
+	# suns put the disk in the driving view, which is what makes the light shafts
+	# and the long shadows read.
+	var sun_elevation := sin(sun_progress * PI) * 62.0
+	if daylight < 0.01:
+		sun_elevation = 2.0
+	var sun_azimuth := lerpf(-105.0, 105.0, sun_progress)
+	_sun.rotation_degrees = Vector3(-sun_elevation, sun_azimuth, 0.0)
 	_moon.light_energy = night * 0.32 * (1.0 - overcast * 0.75)
-	_environment.ambient_light_energy = lerpf(0.55, 0.36, overcast) * lerpf(0.16, 1.0, daylight)
+	_environment.ambient_light_energy = lerpf(0.95, 0.50, overcast) * lerpf(0.16, 1.0, daylight)
 	if _stars != null:
 		_stars.visible = night > 0.38
-	var cloud_alpha := lerpf(0.75, 0.30, overcast) * lerpf(0.20, 1.0, daylight)
-	for cloud in _clouds:
-		cloud.modulate.a = cloud_alpha
+	var cloud_amount := clampf(0.26 + overcast * 0.72, 0.0, 1.0)
+	var cloud_color := Color(1.0, 1.0, 1.0).lerp(Color(1.0, 0.72, 0.54), twilight * 0.55)
+	cloud_color = cloud_color.lerp(Color(0.62, 0.66, 0.70), overcast * 0.55)
+	cloud_color = cloud_color.lerp(Color(0.10, 0.13, 0.20), night * 0.80)
+	_sky_material.set_shader_parameter("cloud_amount", cloud_amount)
+	_sky_material.set_shader_parameter("cloud_color", cloud_color)
+	_sky_material.set_shader_parameter("cloud_shade", clampf(0.18 + overcast * 0.30, 0.0, 0.8))
 	var fog_amount := clampf(atmospheric_fog_strength, 0.0, 1.0)
 	_atmospheric_fog.emitting = fog_amount > 0.015
 	_atmospheric_fog_material.albedo_color.a = lerpf(0.0, 0.32, fog_amount)

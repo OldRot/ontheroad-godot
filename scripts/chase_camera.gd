@@ -10,9 +10,10 @@ var _character_target: CharacterBody3D
 var _follow_character := false
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	current = true
 	add_to_group("vehicle_camera")
-	fov = 68.0
+	fov = GameSettings.camera_fov
 	near = 0.1
 	far = 2500.0
 	_target = get_parent().get_node("SUV") as OffroadSUV
@@ -48,4 +49,5 @@ func _process(delta: float) -> void:
 	horizontal_velocity.y = 0.0
 	var look_target := _target.global_position + Vector3.UP * 1.05 + horizontal_velocity.limit_length(12.0) * 0.12
 	look_at(look_target, Vector3.UP)
-	fov = lerpf(fov, 68.0 + minf(speed * SPEED_FOV_GAIN, 5.0), clampf(delta * 3.0, 0.0, 1.0))
+	var base_fov := GameSettings.camera_fov
+	fov = lerpf(fov, base_fov + minf(speed * SPEED_FOV_GAIN, 5.0), clampf(delta * 3.0, 0.0, 1.0))

@@ -7,17 +7,16 @@ const MENU_DESCRIPTIONS := {
 	"lab": "Fizik testi • telemetri • kontrollü parkur",
 	"world": "Serbest keşif • dinamik hava • 4 km dünya",
 	"help": "Kontroller ve oynanış bilgisi",
-	"settings": "Ses ve kamera ayarları",
+	"settings": "Ses, grafik ve kamera ayarları",
 	"quit": "Oyundan çık",
 }
 
 var _dim: ColorRect
 var _help_panel: PanelContainer
 var _settings_panel: PanelContainer
-var _volume_slider: HSlider
-var _camera_slider: HSlider
-var _volume_value: Label
-var _camera_value: Label
+var _settings_sections: Array[VBoxContainer] = []
+var _settings_tab_buttons: Array[Button] = []
+var _settings_refreshers: Array[Callable] = []
 var _first_button: Button
 var _selection_bar: ColorRect
 var _description_label: Label
@@ -204,6 +203,8 @@ func _on_menu_action(action: String) -> void:
 			_show_overlay(_help_panel)
 		"settings":
 			_show_overlay(_settings_panel)
+		"reset_settings":
+			_on_reset_settings()
 		"quit":
 			get_tree().quit()
 		"close":
@@ -213,7 +214,10 @@ func _show_overlay(panel: PanelContainer) -> void:
 	_help_panel.visible = false
 	_settings_panel.visible = false
 	_dim.visible = true
+	_dim.move_to_front()
 	panel.visible = true
+	panel.move_to_front()
+	_refresh_settings()
 
 func _hide_overlays() -> void:
 	if _help_panel != null:
@@ -252,44 +256,306 @@ func _build_overlays(layer: CanvasLayer) -> void:
 	_help_panel = help_column.get_parent().get_parent() as PanelContainer
 	UiTheme.make_label(help_column, "W / S           İleri / Geri (fren)\nA / D              Direksiyon\nFare               Kamera\nC                     Kokpit kamerası\nE                     Araca bin / in, kapı aç\nSpace           El freni\nX                      4WD / 2WD\nL                       Diferansiyel kilidi\nT                       Çekiş kontrolü\nB                       ABS\nK                      Sabit hız\nJ                       Farlar\nG                       Otomatik / manuel vites\nQ / Z             Vites küçült / büyüt\nH                      Onarım     •     F Yakıt\nV                      Hava durumu     •     R Araç sıfırla", 14, UiTheme.COLOR_TEXT)
 	_close_button(help_column)
+	_build_settings_overlay(layer)
 
-	var settings_column := _overlay_panel(layer, "AYARLAR")
-	_settings_panel = settings_column.get_parent().get_parent() as PanelContainer
-	UiTheme.make_label(settings_column, "Ses seviyesi", 14, UiTheme.COLOR_TEXT)
-	_volume_slider = HSlider.new()
-	_volume_slider.min_value = 0.0
-	_volume_slider.max_value = 1.0
-	_volume_slider.step = 0.01
-	_volume_slider.value = GameSettings.master_volume
-	_volume_slider.custom_minimum_size = Vector2(0.0, 28.0)
-	_volume_slider.value_changed.connect(_on_volume_changed)
-	settings_column.add_child(_volume_slider)
-	_volume_value = UiTheme.make_label(settings_column, "", 12, UiTheme.COLOR_MUTED)
-	UiTheme.make_label(settings_column, "Kamera uzaklığı", 14, UiTheme.COLOR_TEXT)
-	_camera_slider = HSlider.new()
-	_camera_slider.min_value = 0.6
-	_camera_slider.max_value = 1.6
-	_camera_slider.step = 0.05
-	_camera_slider.value = GameSettings.camera_distance_multiplier
-	_camera_slider.custom_minimum_size = Vector2(0.0, 28.0)
-	_camera_slider.value_changed.connect(_on_camera_distance_changed)
-	settings_column.add_child(_camera_slider)
-	_camera_value = UiTheme.make_label(settings_column, "", 12, UiTheme.COLOR_MUTED)
-	_update_setting_values()
-	_close_button(settings_column)
+# --- Ayarlar paneli -------------------------------------------------------
 
-func _update_setting_values() -> void:
-	if _volume_value != null:
-		_volume_value.text = "Ses: %d%%" % roundi(GameSettings.master_volume * 100.0)
-	if _camera_value != null:
-		_camera_value.text = "Uzaklık: %d%%" % roundi(GameSettings.camera_distance_multiplier * 100.0)
+func _build_settings_overlay(layer: CanvasLayer) -> void:
+	var column := _overlay_panel(layer, "AYARLAR")
+	_settings_panel = column.get_parent().get_parent() as PanelContainer
+	_settings_panel.position = Vector2(292.0, 86.0)
+	_settings_panel.custom_minimum_size = Vector2(696.0, 0.0)
 
-func _on_volume_changed(value: float) -> void:
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 6)
+	column.add_child(tabs)
+	var tab_names := ["SES", "GRAFİK", "KAMERA"]
+	for i in range(tab_names.size()):
+		_settings_tab_buttons.append(_make_tab_button(tabs, tab_names[i], i))
+
+	var body := VBoxContainer.new()
+	column.add_child(body)
+	for i in range(tab_names.size()):
+		var section := VBoxContainer.new()
+		section.add_theme_constant_override("separation", 10)
+		section.visible = i == 0
+		body.add_child(section)
+		_settings_sections.append(section)
+	_build_audio_settings(_settings_sections[0])
+	_settings_sections[1].custom_minimum_size = Vector2(0.0, 282.0)
+	_build_graphics_settings(_settings_sections[1])
+	_build_camera_settings(_settings_sections[2])
+
+	var footer := HBoxContainer.new()
+	footer.add_theme_constant_override("separation", 10)
+	column.add_child(footer)
+	var reset := _make_button(footer, "VARSAYILANA DÖN", "reset_settings")
+	reset.custom_minimum_size = Vector2(220.0, 42.0)
+	reset.add_theme_font_size_override("font_size", 15)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_child(spacer)
+	var close := _make_button(footer, "KAPAT", "close")
+	close.custom_minimum_size = Vector2(160.0, 42.0)
+	close.add_theme_font_size_override("font_size", 15)
+	_select_tab(0)
+
+func _make_tab_button(parent: Container, text: String, index: int) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.toggle_mode = true
+	button.custom_minimum_size = Vector2(120.0, 34.0)
+	button.add_theme_font_size_override("font_size", 14)
+	button.add_theme_color_override("font_color", UiTheme.COLOR_MUTED)
+	button.add_theme_color_override("font_hover_color", UiTheme.COLOR_TEXT)
+	button.add_theme_color_override("font_pressed_color", UiTheme.COLOR_ACCENT)
+	button.add_theme_color_override("font_focus_color", UiTheme.COLOR_ACCENT)
+	button.add_theme_stylebox_override("normal", _tab_style(Color(0.03, 0.06, 0.08, 0.65), Color(0.0, 0.0, 0.0, 0.0)))
+	button.add_theme_stylebox_override("hover", _tab_style(Color(0.06, 0.12, 0.15, 0.85), Color(UiTheme.COLOR_BORDER, 0.55)))
+	button.add_theme_stylebox_override("pressed", _tab_style(Color(0.06, 0.20, 0.24, 0.95), UiTheme.COLOR_ACCENT))
+	button.add_theme_stylebox_override("focus", _tab_style(Color(0.0, 0.0, 0.0, 0.0), UiTheme.COLOR_ACCENT))
+	button.pressed.connect(_select_tab.bind(index))
+	parent.add_child(button)
+	return button
+
+func _tab_style(background: Color, border: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = background
+	style.border_color = border
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(6)
+	style.content_margin_left = 14.0
+	style.content_margin_right = 14.0
+	return style
+
+func _select_tab(index: int) -> void:
+	for i in range(_settings_tab_buttons.size()):
+		_settings_tab_buttons[i].set_pressed_no_signal(i == index)
+	for i in range(_settings_sections.size()):
+		_settings_sections[i].visible = i == index
+	_refresh_settings()
+
+func _build_audio_settings(section: VBoxContainer) -> void:
+	_add_slider_setting(section, "Ana ses seviyesi", 0.0, 1.0, 0.01, _read_master_volume, _format_percent, _on_master_volume_changed)
+	_note(section, "Tüm oyun seslerini tek bir yerden ayarlar.")
+
+func _build_graphics_settings(section: VBoxContainer) -> void:
+	_add_choice_setting(section, "Kalite ön ayarı", GameSettings.PRESET_NAMES, _read_quality_preset, _on_quality_preset_changed)
+	_add_choice_setting(section, "Kenar yumuşatma", GameSettings.MSAA_NAMES, _read_msaa, _on_msaa_changed)
+	_add_slider_setting(section, "Çözünürlük ölçeği", 0.6, 1.0, 0.05, _read_render_scale, _format_percent, _on_render_scale_changed)
+	_add_choice_setting(section, "Gölgeler", GameSettings.SHADOW_NAMES, _read_shadow, _on_shadow_changed)
+	_add_choice_setting(section, "Kare sınırı", GameSettings.FPS_NAMES, _read_fps, _on_max_fps_changed)
+	_add_toggle_setting(section, "Tam ekran", _read_fullscreen, _on_fullscreen_changed)
+	_add_toggle_setting(section, "Dikey eşitleme (VSync)", _read_vsync, _on_vsync_changed)
+
+func _build_camera_settings(section: VBoxContainer) -> void:
+	_add_slider_setting(section, "Kamera uzaklığı", 0.6, 1.6, 0.05, _read_camera_distance, _format_percent, _on_camera_distance_changed)
+	_add_slider_setting(section, "Görüş açısı", 55.0, 90.0, 1.0, _read_camera_fov, _format_degrees, _on_camera_fov_changed)
+	_note(section, "Kamera ayarları araç sürüş kamerasını etkiler.")
+
+func _note(parent: Container, text: String) -> void:
+	var label := UiTheme.make_label(parent, text, 12, UiTheme.COLOR_MUTED)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+func _setting_row(parent: Container) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	parent.add_child(row)
+	return row
+
+func _row_title(row: Container, text: String) -> void:
+	var label := UiTheme.make_label(row, text, 14, UiTheme.COLOR_TEXT)
+	label.custom_minimum_size = Vector2(206.0, 0.0)
+
+func _add_slider_setting(parent: Container, title: String, min_value: float, max_value: float, step: float, read_value: Callable, format_value: Callable, on_change: Callable) -> void:
+	var row := _setting_row(parent)
+	_row_title(row, title)
+	var slider := HSlider.new()
+	slider.min_value = min_value
+	slider.max_value = max_value
+	slider.step = step
+	slider.set_value_no_signal(float(read_value.call()))
+	slider.custom_minimum_size = Vector2(0.0, 28.0)
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(slider)
+	var value_label := UiTheme.make_label(row, str(format_value.call(slider.value)), 13, UiTheme.COLOR_ACCENT)
+	value_label.custom_minimum_size = Vector2(72.0, 0.0)
+	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	slider.value_changed.connect(_on_slider_changed.bind(slider, value_label, format_value, on_change))
+	_settings_refreshers.append(_refresh_slider.bind(slider, value_label, read_value, format_value))
+
+func _on_slider_changed(new_value: float, _slider: HSlider, value_label: Label, format_value: Callable, on_change: Callable) -> void:
+	value_label.text = str(format_value.call(new_value))
+	on_change.call(new_value)
+
+func _refresh_slider(slider: HSlider, value_label: Label, read_value: Callable, format_value: Callable) -> void:
+	var current := float(read_value.call())
+	slider.set_value_no_signal(current)
+	value_label.text = str(format_value.call(current))
+
+func _add_choice_setting(parent: Container, title: String, options: Array, read_index: Callable, on_change: Callable) -> void:
+	var row := _setting_row(parent)
+	_row_title(row, title)
+	var index := clampi(int(read_index.call()), 0, options.size() - 1)
+	var value_label := UiTheme.make_label(row, str(options[index]), 14, UiTheme.COLOR_ACCENT)
+	value_label.custom_minimum_size = Vector2(150.0, 0.0)
+	value_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	value_label.set_meta("index", index)
+	var prev := _arrow_button("<")
+	prev.pressed.connect(_step_choice.bind(-1, value_label, options, on_change))
+	var next := _arrow_button(">")
+	next.pressed.connect(_step_choice.bind(1, value_label, options, on_change))
+	row.add_child(prev)
+	row.add_child(next)
+	_settings_refreshers.append(_refresh_choice.bind(value_label, options, read_index))
+
+func _arrow_button(text: String) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(32.0, 30.0)
+	button.add_theme_font_size_override("font_size", 15)
+	button.add_theme_color_override("font_color", UiTheme.COLOR_TEXT)
+	button.add_theme_color_override("font_hover_color", UiTheme.COLOR_ACCENT)
+	button.add_theme_color_override("font_focus_color", UiTheme.COLOR_ACCENT)
+	button.add_theme_stylebox_override("normal", _tab_style(Color(0.03, 0.06, 0.08, 0.7), Color(UiTheme.COLOR_BORDER, 0.5)))
+	button.add_theme_stylebox_override("hover", _tab_style(Color(0.08, 0.16, 0.20, 0.9), UiTheme.COLOR_ACCENT))
+	button.add_theme_stylebox_override("pressed", _tab_style(Color(0.10, 0.24, 0.30, 0.95), UiTheme.COLOR_ACCENT))
+	button.add_theme_stylebox_override("focus", _tab_style(Color(0.0, 0.0, 0.0, 0.0), UiTheme.COLOR_ACCENT))
+	return button
+
+func _step_choice(step: int, value_label: Label, options: Array, on_change: Callable) -> void:
+	var index := clampi(int(value_label.get_meta("index", 0)) + step, 0, options.size() - 1)
+	value_label.set_meta("index", index)
+	value_label.text = str(options[index])
+	on_change.call(index)
+
+func _refresh_choice(value_label: Label, options: Array, read_index: Callable) -> void:
+	var index := clampi(int(read_index.call()), 0, options.size() - 1)
+	value_label.set_meta("index", index)
+	value_label.text = str(options[index])
+
+func _add_toggle_setting(parent: Container, title: String, read_value: Callable, on_change: Callable) -> void:
+	var row := _setting_row(parent)
+	_row_title(row, title)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(spacer)
+	var button := Button.new()
+	button.toggle_mode = true
+	button.button_pressed = bool(read_value.call())
+	button.text = "AÇIK" if button.button_pressed else "KAPALI"
+	button.custom_minimum_size = Vector2(130.0, 32.0)
+	button.add_theme_font_size_override("font_size", 13)
+	button.add_theme_color_override("font_color", UiTheme.COLOR_MUTED)
+	button.add_theme_color_override("font_hover_color", UiTheme.COLOR_TEXT)
+	button.add_theme_color_override("font_focus_color", UiTheme.COLOR_ACCENT)
+	button.add_theme_color_override("font_pressed_color", UiTheme.COLOR_ACCENT)
+	button.add_theme_stylebox_override("normal", _tab_style(Color(0.03, 0.06, 0.08, 0.7), Color(UiTheme.COLOR_BORDER, 0.5)))
+	button.add_theme_stylebox_override("hover", _tab_style(Color(0.06, 0.12, 0.15, 0.85), UiTheme.COLOR_BORDER))
+	button.add_theme_stylebox_override("pressed", _tab_style(Color(0.06, 0.20, 0.24, 0.95), UiTheme.COLOR_ACCENT))
+	button.add_theme_stylebox_override("focus", _tab_style(Color(0.0, 0.0, 0.0, 0.0), UiTheme.COLOR_ACCENT))
+	button.toggled.connect(_on_toggle_changed.bind(button, on_change))
+	row.add_child(button)
+	_settings_refreshers.append(_refresh_toggle.bind(button, read_value))
+
+func _on_toggle_changed(enabled: bool, button: Button, on_change: Callable) -> void:
+	button.text = "AÇIK" if enabled else "KAPALI"
+	on_change.call(enabled)
+
+func _refresh_toggle(button: Button, read_value: Callable) -> void:
+	var enabled := bool(read_value.call())
+	button.set_pressed_no_signal(enabled)
+	button.text = "AÇIK" if enabled else "KAPALI"
+
+func _refresh_settings() -> void:
+	for refresher in _settings_refreshers:
+		refresher.call()
+
+func _on_reset_settings() -> void:
+	GameSettings.reset_to_defaults()
+	_refresh_settings()
+
+func _read_master_volume() -> float:
+	return GameSettings.master_volume
+
+func _format_percent(value: float) -> String:
+	return "%d%%" % roundi(value * 100.0)
+
+func _format_degrees(value: float) -> String:
+	return "%d°" % roundi(value)
+
+func _on_master_volume_changed(value: float) -> void:
 	GameSettings.master_volume = value
 	GameSettings.save_settings()
-	_update_setting_values()
+
+func _read_quality_preset() -> int:
+	return GameSettings.quality_preset
+
+func _on_quality_preset_changed(index: int) -> void:
+	GameSettings.apply_preset(index)
+	_refresh_settings()
+
+func _read_msaa() -> int:
+	return GameSettings.msaa_index()
+
+func _on_msaa_changed(index: int) -> void:
+	GameSettings.msaa = GameSettings.MSAA_OPTIONS[clampi(index, 0, GameSettings.MSAA_OPTIONS.size() - 1)]
+	GameSettings.quality_preset = 3
+	GameSettings.save_settings()
+	_refresh_settings()
+
+func _read_render_scale() -> float:
+	return GameSettings.render_scale
+
+func _on_render_scale_changed(value: float) -> void:
+	GameSettings.render_scale = value
+	GameSettings.quality_preset = 3
+	GameSettings.save_settings()
+	_refresh_settings()
+
+func _read_shadow() -> int:
+	return GameSettings.shadow_quality
+
+func _on_shadow_changed(index: int) -> void:
+	GameSettings.shadow_quality = clampi(index, 0, 2)
+	GameSettings.quality_preset = 3
+	GameSettings.save_settings()
+	_refresh_settings()
+
+func _read_fps() -> int:
+	return GameSettings.fps_index()
+
+func _on_max_fps_changed(index: int) -> void:
+	GameSettings.max_fps = GameSettings.FPS_OPTIONS[clampi(index, 0, GameSettings.FPS_OPTIONS.size() - 1)]
+	GameSettings.save_settings()
+	_refresh_settings()
+
+func _read_fullscreen() -> bool:
+	return GameSettings.fullscreen
+
+func _on_fullscreen_changed(enabled: bool) -> void:
+	GameSettings.fullscreen = enabled
+	GameSettings.save_settings()
+
+func _read_vsync() -> bool:
+	return GameSettings.vsync
+
+func _on_vsync_changed(enabled: bool) -> void:
+	GameSettings.vsync = enabled
+	GameSettings.save_settings()
+
+func _read_camera_distance() -> float:
+	return GameSettings.camera_distance_multiplier
 
 func _on_camera_distance_changed(value: float) -> void:
 	GameSettings.camera_distance_multiplier = value
 	GameSettings.save_settings()
-	_update_setting_values()
+
+func _read_camera_fov() -> float:
+	return GameSettings.camera_fov
+
+func _on_camera_fov_changed(value: float) -> void:
+	GameSettings.camera_fov = value
+	GameSettings.save_settings()

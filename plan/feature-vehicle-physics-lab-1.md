@@ -2,22 +2,22 @@
 goal: Build an isolated vehicle physics laboratory with measurable traction, transmission, and telemetry behavior
 version: 1.0
 date_created: 2026-12-12
-last_updated: 2026-12-13
+last_updated: 2026-12-14
 owner: OpenCode
-status: 'In progress'
+status: 'Complete'
 tags: [godot, vehicle, physics, prototype, telemetry]
 ---
 
 # Introduction
 
-![Status: In progress](https://img.shields.io/badge/status-In%20progress-yellow)
+![Status: Complete](https://img.shields.io/badge/status-Complete-brightgreen)
 
-This package converts the current combined open-world scene into two isolated play spaces while improving the bounded vehicle model needed to evaluate driving feel. The vehicle laboratory becomes the default playable scene, exposes deterministic physics telemetry, and avoids introducing a full custom tire simulation.
+This package converts the current combined open-world scene into two isolated play spaces while improving the bounded vehicle model needed to evaluate driving feel. The main menu is the default scene (see TASK-013); the vehicle laboratory and the open-world demonstration both launch from it. The laboratory exposes deterministic physics telemetry and avoids introducing a full custom tire simulation.
 
 ## 1. Requirements & Constraints
 
 - **REQ-001**: The vehicle laboratory and open-world demonstration must not load overlapping terrain systems in the same scene.
-- **REQ-002**: The vehicle laboratory must be the default `application/run/main_scene` and must contain the controlled `TestArena`, SUV, chase camera, player, and a dedicated laboratory HUD.
+- **REQ-002**: The vehicle laboratory must contain the controlled `TestArena`, SUV, chase camera, player, and a dedicated laboratory HUD. The main menu (`res://scenes/main_menu.tscn`) is the `application/run/main_scene` and is the single entry point to the laboratory and to the open-world scene (superseded by TASK-013).
 - **REQ-003**: The laboratory HUD must display speed, gear, RPM, surface, drive mode, traction-control state, per-wheel contact/grip/slip, load-transfer estimate, and run timer.
 - **REQ-004**: Vehicle command output must expose deterministic traction, front/rear grip-bias, slip, and longitudinal-acceleration values without replacing Godot's `VehicleBody3D` solver.
 - **REQ-005**: Automatic transmission behavior must use RPM thresholds with hysteresis while preserving manual shift controls and existing public methods.
@@ -63,7 +63,16 @@ This package converts the current combined open-world scene into two isolated pl
 |------|-------------|-----------|------|
 | TASK-010 | Run the Godot project checker, compile checker, all three headless test runners, and a 300-frame laboratory smoke run; fail the package on any script error, failed assertion, missing resource, or non-zero runner exit code. | ✅ | 2026-12-13 |
 | TASK-011 | Capture a laboratory screenshot in daylight and inspect that the SUV, terrain, current camera, HUD, and telemetry are visible without overlapping terrain artifacts. | ✅ | 2026-12-13 |
-| TASK-012 | Update `BRIEF.md` with the laboratory evidence and leave the keep/kill/retune result pending an uncoached player playtest. | | |
+| TASK-012 | Update `BRIEF.md` with the laboratory evidence and leave the keep/kill/retune result pending an uncoached player playtest. | ✅ | 2026-12-14 |
+
+### Implementation Phase 4
+
+- GOAL-004: Keep the documented entry points and verification numbers in step with the shipped scenes.
+
+| Task | Description | Completed | Date |
+|------|-------------|-----------|------|
+| TASK-013 | Add `scenes/main_menu.tscn` as the default `application/run/main_scene`, keep the laboratory and `main.tscn` reachable from the menu, and record this supersession of REQ-002. | ✅ | 2026-12-14 |
+| TASK-014 | Make the reset/keyboard integration assertions wait for the SUV suspension to settle instead of a fixed 0.8 s, so a slow machine cannot fail them. | ✅ | 2026-12-14 |
 
 ## 3. Alternatives
 
@@ -98,7 +107,7 @@ This package converts the current combined open-world scene into two isolated pl
 
 - **TEST-001**: Run `tests/test_vehicle_dynamics.gd`; all existing and new deterministic model assertions must pass.
 - **TEST-002**: Run `tests/test_open_world.gd`; all 29 baseline open-world assertions must remain green.
-- **TEST-003**: Run `tests/test_runner.gd`; all 245 assertions (234 baseline plus laboratory composition) must pass. Verified 2026-12-13: 245 passed, 0 failed.
+- **TEST-003**: Run `tests/test_runner.gd`; all integration assertions must pass. Verified 2026-12-14: 262 passed, 0 failed.
 - **TEST-004**: Run the Godot script compile checker; every `.gd` file must compile without a broken script.
 - **TEST-005**: Run `check_godot_project.py`; no resource-path error is allowed.
 - **TEST-006**: Smoke-run the laboratory for 300 frames and scan the log for `SCRIPT ERROR` and `ERROR:` lines.

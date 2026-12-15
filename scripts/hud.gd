@@ -6,6 +6,9 @@ var _weather_label: Label
 var _weather: WeatherSystem
 var _help_label: Label
 var _interaction_label: Label
+var _warning_label: Label
+var _warning_cache := ""
+var _service_available := false
 var _minimap: Minimap
 var _touch_controls: TouchControls
 var _world: OpenWorldController
@@ -85,8 +88,40 @@ func _process(_delta: float) -> void:
 			_interaction_label.text = status
 	if _world != null:
 		var world_snapshot := _world.get_world_snapshot()
+		_service_available = bool(world_snapshot.get("service_available", false))
 		if _minimap != null:
 			_minimap.set_world_snapshot(world_snapshot)
+	_update_warnings(snapshot, fuel, damage)
+
+func _update_warnings(snapshot: Dictionary, fuel: float, damage: float) -> void:
+	if _warning_label == null:
+		return
+	var warnings: Array[String] = []
+	if bool(snapshot.get("engine_stalled", false)):
+		warnings.append("YAKIT BİTTİ")
+	elif fuel < 12.0:
+		warnings.append("YAKIT AZ")
+	if bool(snapshot.get("temperature_warning", false)):
+		warnings.append("MOTOR AŞIRI ISINDI")
+	if damage >= 0.65:
+		warnings.append("AĞIR HASAR")
+	var punctures := 0
+	for wheel_state in _vehicle.get_wheel_states():
+		if bool(wheel_state.get("punctured", false)):
+			punctures += 1
+	if punctures > 0:
+		warnings.append("PATLAK LASTİK x%d" % punctures)
+	if _service_available:
+		warnings.append("SERVİS NOKTASI")
+	var text := " • ".join(warnings)
+	if text == _warning_cache:
+		return
+	_warning_cache = text
+	_warning_label.text = text
+	_warning_label.add_theme_color_override(
+		"font_color",
+		UiTheme.COLOR_DANGER if warnings.size() > 0 else UiTheme.COLOR_WARN
+	)
 
 
 func _build_hud() -> void:
@@ -95,6 +130,15 @@ func _build_hud() -> void:
 	var status_chip := UiTheme.panel_column(self, Vector2(964.0, 14.0), 300.0, Color(0.42, 0.50, 0.55, 0.40))
 	_weather_label = UiTheme.make_label(status_chip, "08:00 • DAY • WIND 0.4 • RAIN 0%", 12, UiTheme.COLOR_TEXT)
 	_status_label = UiTheme.make_label(status_chip, "4WD • DIFF OPEN • TC ON • ABS ON", 11, UiTheme.COLOR_MUTED)
+
+	# Sağ üst: sürüş uyarıları (yakıt, ısı, hasar, lastik, servis)
+	_warning_label = Label.new()
+	_warning_label.position = Vector2(964.0, 68.0)
+	_warning_label.size = Vector2(300.0, 18.0)
+	_warning_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_warning_label.add_theme_font_size_override("font_size", 13)
+	_warning_label.add_theme_color_override("font_color", UiTheme.COLOR_DANGER)
+	add_child(_warning_label)
 
 
 	# Sağ alt: gösterge paneli (hız halkası + RPM yayı + vites)

@@ -397,6 +397,7 @@ func _run_tests() -> void:
 	_assert_true(int(vehicle.call("get_mechanics_snapshot").get("gear", 0)) > physical_manual_gear, "Z key shifts manual gearbox up")
 	await _press_keys_for(["G"], 0.1)
 
+	var spawn_origin := (vehicle.get("_spawn_transform") as Transform3D).origin
 	var start_position := vehicle.global_position
 	await _press_keys_for(["W"], 1.0)
 	var driven_distance := start_position.distance_to(vehicle.global_position)
@@ -408,7 +409,7 @@ func _run_tests() -> void:
 	var wheel_rotation_after := wheel_visual_before.global_transform.basis.get_rotation_quaternion()
 	_assert_true(wheel_rotation_before.angle_to(wheel_rotation_after) > 0.001, "wheel visuals rotate with physical wheel transform")
 	_assert_true(absf(rear_wheel.get_rpm()) > 0.1, "physical wheel reports contact-driven RPM")
-	await _reset_and_settle(vehicle, start_position)
+	start_position = await _reset_to_spawn(vehicle, spawn_origin)
 
 	await _press_keys_for(["W", "A"], 1.0)
 	_assert_true(vehicle.global_position.x < start_position.x - 0.15, "A steers left")
@@ -434,11 +435,11 @@ func _run_tests() -> void:
 	for child in vehicle.get_children():
 		if child is VehicleWheel3D and child.use_as_steering:
 			_assert_true(child.get_node_or_null("WheelVisual") != null, "front wheel has Blender visual")
-	await _reset_and_settle(vehicle, start_position)
+	start_position = await _reset_to_spawn(vehicle, spawn_origin)
 
 	await _press_keys_for(["W", "UP"], 1.0)
 	_assert_true(vehicle.global_position.z < start_position.z - 0.15, "UP arrow drives forward")
-	await _reset_and_settle(vehicle, start_position)
+	start_position = await _reset_to_spawn(vehicle, spawn_origin)
 
 	await _press_keys_for(["W", "D"], 1.0)
 	_assert_true(vehicle.global_position.x > start_position.x + 0.15, "D steers right")
@@ -451,17 +452,17 @@ func _run_tests() -> void:
 	d_key.pressed = false
 	Input.parse_input_event(d_key)
 	await process_frame
-	await _reset_and_settle(vehicle, start_position)
+	start_position = await _reset_to_spawn(vehicle, spawn_origin)
 
 	await _press_keys_for(["S"], 1.0)
 	_assert_true(vehicle.global_position.z > start_position.z + 0.15, "S reverses the SUV")
-	await _reset_and_settle(vehicle, start_position)
+	start_position = await _reset_to_spawn(vehicle, spawn_origin)
 
 	await _press_keys_for(["W"], 1.0)
 	var speed_before_brake := vehicle.linear_velocity.length()
 	await _press_keys_for(["S"], 0.7)
 	_assert_true(vehicle.linear_velocity.length() < speed_before_brake * 0.7, "S brakes the SUV")
-	await _reset_and_settle(vehicle, start_position)
+	start_position = await _reset_to_spawn(vehicle, spawn_origin)
 
 	await _press_keys_for(["W"], 1.0)
 	var speed_before_handbrake := vehicle.linear_velocity.length()
@@ -492,16 +493,16 @@ func _run_tests() -> void:
 	_assert_true(vehicle.is_handbrake_engaged(), "handbrake stays engaged after key release")
 	await _press_keys_for(["SPACE"], 0.1)
 	_assert_true(not vehicle.is_handbrake_engaged(), "second SPACE releases the handbrake")
-	await _reset_and_settle(vehicle, start_position)
+	start_position = await _reset_to_spawn(vehicle, spawn_origin)
 
 	await _press_keys_for(["W", "SHIFT"], 1.0)
 	_assert_true(vehicle.global_position.distance_to(start_position) > 0.5, "SHIFT does not engage handbrake")
 	_assert_true(not vehicle.is_handbrake_engaged(), "SHIFT is not a handbrake control")
-	await _reset_and_settle(vehicle, start_position)
+	start_position = await _reset_to_spawn(vehicle, spawn_origin)
 
 	await _press_keys_for(["R"], 0.1)
-	await create_timer(0.8).timeout
-	_assert_true(vehicle.global_position.distance_to(start_position) < 0.5, "R resets the SUV")
+	await _wait_until_settled(vehicle)
+	_assert_true(vehicle.global_position.distance_to(spawn_origin) < 0.5, "R resets the SUV")
 
 	var service_mechanics: Object = vehicle.get("_mechanics")
 	service_mechanics.set("fuel", 10.0)
@@ -591,10 +592,26 @@ func _press_keys_for(key_names: Array[String], duration: float) -> void:
 		Input.parse_input_event(event)
 	await process_frame
 
-func _reset_and_settle(vehicle: VehicleBody3D, expected_position: Vector3) -> void:
+# Reset the SUV and return its settled position. The assertion compares against the
+# vehicle's own spawn transform, because a parked SUV creeps slowly on the spawn slope.
+func _reset_to_spawn(vehicle: VehicleBody3D, spawn_origin: Vector3) -> Vector3:
 	vehicle.call("reset_vehicle")
-	await create_timer(0.8).timeout
-	_assert_true(vehicle.global_position.distance_to(expected_position) < 0.5, "reset returns the SUV to spawn")
+	await _wait_until_settled(vehicle)
+	var settled := vehicle.global_position
+	_assert_true(settled.distance_to(spawn_origin) < 0.5, "reset returns the SUV to spawn")
+	return settled
+
+# The SUV drops onto the terrain after a reset. Let the suspension settle before the
+# position is read, so a slow machine cannot fail the test on a fixed frame count.
+func _wait_until_settled(vehicle: VehicleBody3D, max_seconds: float = 4.0) -> void:
+	var physics_step := 1.0 / float(Engine.physics_ticks_per_second)
+	var elapsed := 0.0
+	while elapsed < max_seconds:
+		await physics_frame
+		elapsed += physics_step
+		if elapsed >= 0.5 and vehicle.linear_velocity.length() < 0.2 and vehicle.angular_velocity.length() < 0.2:
+			break
+	await process_frame
 
 func _assert_true(condition: bool, label: String) -> void:
 	if condition:

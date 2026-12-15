@@ -50,12 +50,14 @@ static func make_label(parent: Node, text: String, font_size: int, color: Color 
 	return label
 
 static func vignette(parent: Node) -> TextureRect:
+	# Kept light on purpose: the screen grade already adds a gentle vignette, so a
+	# heavy overlay here would darken the corners twice.
 	var gradient := Gradient.new()
-	gradient.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	gradient.offsets = PackedFloat32Array([0.0, 0.62, 1.0])
 	gradient.colors = PackedColorArray([
 		Color(0.0, 0.0, 0.0, 0.0),
 		Color(0.0, 0.0, 0.0, 0.0),
-		Color(0.0, 0.0, 0.0, 0.34),
+		Color(0.0, 0.0, 0.0, 0.14),
 	])
 	var texture := GradientTexture2D.new()
 	texture.gradient = gradient

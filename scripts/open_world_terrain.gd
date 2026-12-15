@@ -2,26 +2,17 @@ class_name OpenWorldTerrain
 extends Node3D
 
 const ROCK_SCENE := preload("res://scenes/rock.tscn")
-const TREE_PINE := preload("res://assets/trees/tree_pine.glb")
-const TREE_OAK := preload("res://assets/trees/tree_oak.glb")
-const TREE_BIRCH := preload("res://assets/trees/tree_birch.glb")
-const TREE_MAPLE := preload("res://assets/trees/tree_maple.glb")
-const TREE_SPRUCE := preload("res://assets/trees/tree_spruce.glb")
-const TREE_CYPRESS := preload("res://assets/trees/tree_cypress.glb")
-const TREE_POPLAR := preload("res://assets/trees/tree_poplar.glb")
-const TREE_WILLOW := preload("res://assets/trees/tree_willow.glb")
-const TREE_LINDEN := preload("res://assets/trees/tree_linden.glb")
-const TREE_BEECH := preload("res://assets/trees/tree_beech.glb")
-const TREE_ELM := preload("res://assets/trees/tree_elm.glb")
-const TREE_CHESTNUT := preload("res://assets/trees/tree_chestnut.glb")
-const TREE_PALM := preload("res://assets/trees/tree_palm.glb")
-const TREE_CHERRY := preload("res://assets/trees/tree_cherry.glb")
 const TERRAIN_SHADER := preload("res://shaders/terrain_weather.gdshader")
 const TREE_SHADER := preload("res://shaders/tree_weather.gdshader")
-const WORLD_HALF_SIZE := 2000.0
+const WATER_SHADER := preload("res://shaders/water_weather.gdshader")
+const FOREST_STREAM := preload("res://scripts/forest_stream.gd")
+# 10 km x 10 km = 100 km2 of continuous terrain.
+const WORLD_HALF_SIZE := 5000.0
 
 var _surface_materials: Array[ShaderMaterial] = []
 var _tree_materials: Array[ShaderMaterial] = []
+var _trail_lines: Array[PackedVector2Array] = []
+var _mountains: Array[Vector3] = []
 
 func _ready() -> void:
 	name = "OpenWorldTerrain"
@@ -29,23 +20,23 @@ func _ready() -> void:
 	_add_road_network()
 	_add_road_dashes()
 	_add_hills()
+	_add_mountains()
 	_add_pond()
 	_add_landmark_structures()
 	_add_grass_tufts()
 	_add_rocks_and_bushes()
-	_add_forest_clusters()
-	_add_pine_forests()
+	_add_trails()
+	_add_power_lines()
 	_add_mist_sheets()
 	_add_far_hills()
-	_add_outer_forests()
-	_add_power_lines()
+	_add_forest_stream()
 
 func _add_world_ground() -> void:
 	_add_surface_box(Vector3(0.0, -0.75, 0.0), Vector3(WORLD_HALF_SIZE * 2.0, 0.8, WORLD_HALF_SIZE * 2.0), Color(0.25, 0.34, 0.18), "WorldGround", "grass")
 
 func _add_road_network() -> void:
-	_add_road(Vector3(0.0, 0.08, 0.0), Vector2(18.0, 1600.0))
-	_add_road(Vector3(0.0, 0.085, 0.0), Vector2(1600.0, 18.0))
+	_add_road(Vector3(0.0, 0.08, 0.0), Vector2(18.0, 9000.0))
+	_add_road(Vector3(0.0, 0.085, 0.0), Vector2(9000.0, 18.0))
 	_add_road(Vector3(-88.0, 0.09, -58.0), Vector2(12.0, 260.0))
 	_add_road(Vector3(92.0, 0.095, 54.0), Vector2(250.0, 12.0))
 	_add_road(Vector3(-130.0, 0.1, 64.0), Vector2(230.0, 10.0))
@@ -187,10 +178,8 @@ func _add_pond() -> void:
 	mud_ring.position = Vector3(104.0, -0.28, 72.0)
 	mud_ring.material_override = _surface_material(Color(0.30, 0.22, 0.14), "mud")
 	add_child(mud_ring)
-	var water_mat := StandardMaterial3D.new()
-	water_mat.albedo_color = Color(0.15, 0.35, 0.45)
-	water_mat.metallic = 0.85
-	water_mat.roughness = 0.12
+	var water_mat := ShaderMaterial.new()
+	water_mat.shader = WATER_SHADER
 	var pond := MeshInstance3D.new()
 	var pond_mesh := CylinderMesh.new()
 	pond_mesh.top_radius = 9.0
@@ -200,6 +189,7 @@ func _add_pond() -> void:
 	pond.mesh = pond_mesh
 	pond.position = Vector3(104.0, -0.22, 72.0)
 	pond.material_override = water_mat
+	pond.add_to_group("weather_surface_mesh")
 	add_child(pond)
 
 func _add_rocks_and_bushes() -> void:
@@ -208,9 +198,9 @@ func _add_rocks_and_bushes() -> void:
 	var landmarks := OpenWorldMap.new().get_landmarks()
 	var placed_rocks := 0
 	var attempts := 0
-	while placed_rocks < 60 and attempts < 700:
+	while placed_rocks < 110 and attempts < 1400:
 		attempts += 1
-		var pos := Vector3(rng.randf_range(-700.0, 700.0), 0.0, rng.randf_range(-700.0, 700.0))
+		var pos := Vector3(rng.randf_range(-2600.0, 2600.0), 0.0, rng.randf_range(-2600.0, 2600.0))
 		if absf(pos.x) < 12.0 or absf(pos.z) < 12.0:
 			continue
 		var near_landmark := false
@@ -235,9 +225,9 @@ func _add_rocks_and_bushes() -> void:
 	var bush_materials := [_tree_material(Color(0.14, 0.28, 0.13)), _tree_material(Color(0.19, 0.33, 0.16))]
 	var placed_bushes := 0
 	attempts = 0
-	while placed_bushes < 130 and attempts < 800:
+	while placed_bushes < 260 and attempts < 1600:
 		attempts += 1
-		var bush_pos := Vector3(rng.randf_range(-650.0, 650.0), 0.30, rng.randf_range(-650.0, 650.0))
+		var bush_pos := Vector3(rng.randf_range(-2600.0, 2600.0), 0.30, rng.randf_range(-2600.0, 2600.0))
 		if absf(bush_pos.x) < 11.0 or absf(bush_pos.z) < 11.0:
 			continue
 		var bush := MeshInstance3D.new()
@@ -329,18 +319,92 @@ func _add_flowers() -> void:
 	flower_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(flower_instance)
 
-func _add_forest_clusters() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 74123
-	var clusters := [
-		Vector3(-178.0, 0.0, -148.0), Vector3(152.0, 0.0, 142.0),
-		Vector3(172.0, 0.0, -118.0), Vector3(-160.0, 0.0, 158.0),
-		Vector3(62.0, 0.0, -172.0), Vector3(-72.0, 0.0, 192.0),
+func _add_mountains() -> void:
+	_mountains.clear()
+	var ranges := [
+		[Vector3(-1450.0, 0.0, -1050.0), 520.0, 0.55],
+		[Vector3(-900.0, 0.0, -1650.0), 430.0, 0.62],
+		[Vector3(-160.0, 0.0, -2100.0), 610.0, 0.58],
+		[Vector3(780.0, 0.0, -1750.0), 480.0, 0.60],
+		[Vector3(1500.0, 0.0, -1080.0), 560.0, 0.56],
+		[Vector3(1950.0, 0.0, -180.0), 620.0, 0.52],
+		[Vector3(1700.0, 0.0, 950.0), 500.0, 0.58],
+		[Vector3(900.0, 0.0, 1700.0), 570.0, 0.62],
+		[Vector3(-120.0, 0.0, 2050.0), 640.0, 0.55],
+		[Vector3(-1050.0, 0.0, 1620.0), 470.0, 0.61],
+		[Vector3(-1880.0, 0.0, 820.0), 540.0, 0.57],
+		[Vector3(-2050.0, 0.0, -220.0), 450.0, 0.64],
+		[Vector3(-3100.0, 0.0, 1400.0), 900.0, 0.50],
+		[Vector3(2800.0, 0.0, -2200.0), 950.0, 0.48],
+		[Vector3(3400.0, 0.0, 1900.0), 1000.0, 0.46],
+		[Vector3(-2900.0, 0.0, -2600.0), 880.0, 0.52],
 	]
-	for cluster in clusters:
-		for index in range(14):
-			var offset := Vector3(rng.randf_range(-22.0, 22.0), 0.0, rng.randf_range(-22.0, 22.0))
-			_add_tree(cluster + offset, rng.randf_range(0.8, 1.5))
+	for entry in ranges:
+		var base: Vector3 = entry[0]
+		var radius := float(entry[1])
+		var height := float(entry[2])
+		var rocky := Color(0.24, 0.25, 0.23).lerp(Color(0.18, 0.22, 0.18), fmod(radius, 3.0) / 3.0)
+		_add_hill_dome(base, radius, height, rocky, "rock")
+		# Satellite peaks turn a single dome into a readable ridge.
+		for offset_index in range(3):
+			var angle := float(offset_index) * 2.1 + fmod(radius, 6.0)
+			var offset := Vector3(cos(angle), 0.0, sin(angle)) * radius * 0.62
+			_add_hill_dome(base + offset, radius * 0.66, height * (0.72 + 0.10 * float(offset_index)), rocky.lightened(0.04), "rock")
+		_mountains.append(Vector3(base.x, base.z, radius * 1.7))
+
+func _add_trails() -> void:
+	_trail_lines.clear()
+	_add_trail(PackedVector3Array([
+		Vector3(0.0, 0.0, 26.0), Vector3(18.0, 0.0, 6.0), Vector3(46.0, 0.0, -24.0),
+		Vector3(70.0, 0.0, -54.0), Vector3(88.0, 0.0, -80.0),
+	]))
+	_add_trail(PackedVector3Array([
+		Vector3(0.0, 0.0, 18.0), Vector3(-42.0, 0.0, -2.0), Vector3(-96.0, 0.0, -10.0),
+		Vector3(-140.0, 0.0, -13.0), Vector3(-168.0, 0.0, -14.0),
+	]))
+	_add_trail(PackedVector3Array([
+		Vector3(0.0, 0.0, 34.0), Vector3(8.0, 0.0, 74.0), Vector3(20.0, 0.0, 112.0),
+		Vector3(34.0, 0.0, 140.0),
+	]))
+	_add_trail(PackedVector3Array([
+		Vector3(34.0, 0.0, -8.0), Vector3(62.0, 0.0, 16.0), Vector3(86.0, 0.0, 46.0),
+		Vector3(102.0, 0.0, 70.0),
+	]))
+	_add_trail(PackedVector3Array([
+		Vector3(-14.0, 0.0, 44.0), Vector3(-40.0, 0.0, 96.0), Vector3(-78.0, 0.0, 150.0),
+		Vector3(-120.0, 0.0, 196.0),
+	]))
+	_add_trail(PackedVector3Array([
+		Vector3(6.0, 0.0, -40.0), Vector3(12.0, 0.0, -110.0), Vector3(4.0, 0.0, -190.0),
+		Vector3(-18.0, 0.0, -270.0),
+	]))
+
+func _add_trail(points: PackedVector3Array) -> void:
+	var line := PackedVector2Array()
+	for point in points:
+		line.append(Vector2(point.x, point.z))
+	_trail_lines.append(line)
+	for index in range(points.size() - 1):
+		var start := points[index]
+		var end := points[index + 1]
+		var direction := end - start
+		if Vector2(direction.x, direction.z).length() < 0.1:
+			continue
+		var middle := start + direction * 0.5
+		middle.y = 0.07
+		var yaw := rad_to_deg(atan2(direction.x, direction.z))
+		_add_surface_box(middle, Vector3(5.0, 0.12, direction.length() + 2.5), Color(0.35, 0.28, 0.18), "Trail", "mud", Vector3(0.0, yaw, 0.0))
+
+func _add_forest_stream() -> void:
+	var stream := FOREST_STREAM.new()
+	stream.trails = _trail_lines
+	stream.mountains = _mountains
+	var landmark_points: Array[Vector2] = []
+	for landmark in OpenWorldMap.new().get_landmarks():
+		var landmark_position: Vector3 = landmark.get("position", Vector3.ZERO)
+		landmark_points.append(Vector2(landmark_position.x, landmark_position.z))
+	stream.landmarks = landmark_points
+	add_child(stream)
 
 func _add_far_hills() -> void:
 	_add_hill_dome(Vector3(-650.0, 0.0, -420.0), 190.0, 0.16, Color(0.32, 0.36, 0.26), "grass")
@@ -349,18 +413,6 @@ func _add_far_hills() -> void:
 	_add_hill_dome(Vector3(-420.0, 0.0, 620.0), 180.0, 0.16, Color(0.33, 0.37, 0.25), "grass")
 	_add_hill_dome(Vector3(560.0, 0.0, 520.0), 160.0, 0.18, Color(0.35, 0.34, 0.28), "rock")
 	_add_hill_dome(Vector3(-120.0, 0.0, 780.0), 200.0, 0.15, Color(0.31, 0.37, 0.24), "grass")
-
-func _add_outer_forests() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 31337
-	var clusters := [
-		Vector3(-420.0, 0.0, -260.0), Vector3(380.0, 0.0, -340.0), Vector3(240.0, 0.0, 430.0),
-		Vector3(-360.0, 0.0, 300.0), Vector3(60.0, 0.0, -520.0), Vector3(-80.0, 0.0, 560.0),
-	]
-	for cluster in clusters:
-		for index in range(8):
-			var offset := Vector3(rng.randf_range(-30.0, 30.0), 0.0, rng.randf_range(-30.0, 30.0))
-			_add_tree(cluster + offset, rng.randf_range(0.9, 1.6))
 
 func _add_power_lines() -> void:
 	var pole_mesh := CylinderMesh.new()
@@ -436,38 +488,6 @@ func _surface_material(color: Color, surface_type: String) -> ShaderMaterial:
 	material.set_shader_parameter("roughness_value", 0.48 if surface_type == "road" else 0.96)
 	_surface_materials.append(material)
 	return material
-
-func _add_tree(position: Vector3, scale_factor: float, species_override := -1) -> void:
-	var tree_scenes := [TREE_OAK, TREE_PINE, TREE_BIRCH, TREE_MAPLE, TREE_SPRUCE, TREE_CYPRESS, TREE_POPLAR, TREE_WILLOW, TREE_LINDEN, TREE_BEECH, TREE_ELM, TREE_CHESTNUT, TREE_PALM, TREE_CHERRY]
-	var species_index := species_override if species_override >= 0 else absi(int(position.x * 0.37 + position.z * 0.73)) % tree_scenes.size()
-	var tree: Node3D = tree_scenes[species_index].instantiate()
-	tree.position = position
-	tree.rotation.y = fmod(position.x * 1.7 + position.z * 2.3, TAU)
-	tree.scale = Vector3.ONE * scale_factor
-	var trunk_body := StaticBody3D.new()
-	trunk_body.collision_layer = 2
-	trunk_body.collision_mask = 1
-	var trunk_shape := CollisionShape3D.new()
-	var trunk_cylinder := CylinderShape3D.new()
-	trunk_cylinder.radius = 0.30
-	trunk_cylinder.height = 3.4
-	trunk_shape.shape = trunk_cylinder
-	trunk_shape.position = Vector3(0.0, 1.7, 0.0)
-	trunk_body.add_child(trunk_shape)
-	tree.add_child(trunk_body)
-	add_child(tree)
-
-func _add_pine_forests() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 2026
-	var zones := [Vector3(-120.0, 0.0, 180.0), Vector3(220.0, 0.0, -160.0), Vector3(-260.0, 0.0, -60.0), Vector3(300.0, 0.0, 240.0)]
-	for zone in zones:
-		for index in range(42):
-			var offset := Vector3(rng.randf_range(-42.0, 42.0), 0.0, rng.randf_range(-42.0, 42.0))
-			var pos: Vector3 = zone + offset
-			if absf(pos.x) < 13.0 or absf(pos.z) < 13.0:
-				continue
-			_add_tree(pos, rng.randf_range(1.1, 1.7), 4 if index % 3 == 0 else 1)
 
 func _add_mist_sheets() -> void:
 	var mist_material := StandardMaterial3D.new()

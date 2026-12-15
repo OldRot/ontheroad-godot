@@ -1,5 +1,7 @@
 extends SceneTree
 
+const WHEEL_STATE := preload("res://scripts/wheel_state.gd")
+
 var passed := 0
 var failed := 0
 
@@ -18,6 +20,10 @@ func _initialize() -> void:
     _test_automatic_gearbox_downshifts_at_low_rpm()
     _test_drive_command_exposes_tuning_telemetry()
     _test_engine_damage_does_not_compound_rpm_decay()
+    _test_coasting_holds_a_standing_vehicle()
+    _test_overheat_derates_engine_power()
+    _test_empty_tank_stalls_the_engine()
+    _test_wet_road_reduces_tyre_grip()
     print("Vehicle dynamics results: %d passed, %d failed" % [passed, failed])
     quit(1 if failed > 0 else 0)
 
@@ -185,6 +191,82 @@ func _test_engine_damage_does_not_compound_rpm_decay() -> void:
     for step_index in range(120):
         dynamics.step(0.05, 10.0, 10.0, 1.0, 0.0, 0.0, wheels)
     _assert_true(dynamics.engine_rpm > 1500.0, "engine damage limits RPM without compounding decay to zero")
+
+func _test_coasting_holds_a_standing_vehicle() -> void:
+    var wheels: Array[Dictionary] = [
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+    ]
+    var dynamics := VehicleDynamics.new()
+    var holding := dynamics.step(0.05, 0.2, 0.2, 0.0, 0.0, 0.0, wheels)
+    _assert_true(
+        float(holding.get("brake_force", 0.0)) >= VehicleDynamics.BRAKE_FORCE * 0.8,
+        "hill hold brakes a vehicle that is standing still"
+    )
+    var launching := dynamics.step(0.05, 0.2, 0.2, 1.0, 0.0, 0.0, wheels)
+    _assert_true(
+        float(launching.get("brake_force", 1.0)) <= VehicleDynamics.BRAKE_FORCE * 0.3,
+        "throttle releases the hill hold"
+    )
+
+func _test_overheat_derates_engine_power() -> void:
+    var wheels: Array[Dictionary] = [
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+    ]
+    var cool := VehicleDynamics.new()
+    cool.gear = 1
+    var hot := VehicleDynamics.new()
+    hot.gear = 1
+    hot.engine_temperature = 130.0
+    var cool_command := cool.step(0.05, 10.0, 10.0, 1.0, 0.0, 0.0, wheels)
+    var hot_command := hot.step(0.05, 10.0, 10.0, 1.0, 0.0, 0.0, wheels)
+    _assert_true(hot.overheat > 0.5, "engine temperature above the limit registers as overheat")
+    _assert_true(
+        float(hot_command.get("engine_force", 0.0)) < float(cool_command.get("engine_force", 0.0)) * 0.75,
+        "an overheated engine delivers less drive force"
+    )
+    _assert_true(
+        bool(hot.get_snapshot(0.0, "grass").get("temperature_warning", false)),
+        "vehicle snapshot reports the temperature warning"
+    )
+
+func _test_empty_tank_stalls_the_engine() -> void:
+    var wheels: Array[Dictionary] = [
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+        {"contact": true, "grip": 0.95, "slip": 0.0, "traction": true},
+    ]
+    var dynamics := VehicleDynamics.new()
+    dynamics.gear = 1
+    dynamics.fuel = 0.0
+    var command := dynamics.step(0.05, 10.0, 10.0, 1.0, 0.0, 0.0, wheels)
+    _assert_true(dynamics.engine_stalled, "empty tank stalls the engine")
+    _assert_true(is_zero_approx(float(command.get("engine_force", 1.0))), "a stalled engine produces no drive force")
+    _assert_true(dynamics.engine_rpm < VehicleDynamics.IDLE_RPM, "a stalled engine falls below idle RPM")
+    dynamics.refuel_vehicle()
+    dynamics.step(0.05, 0.0, 0.0, 0.0, 0.0, 0.0, wheels)
+    _assert_true(not dynamics.engine_stalled, "refuelling lets the engine run again")
+
+func _test_wet_road_reduces_tyre_grip() -> void:
+    var dry := WHEEL_STATE.new()
+    dry.surface = "road"
+    dry.refresh_grip()
+    var wet := WHEEL_STATE.new()
+    wet.surface = "road"
+    wet.wetness = 1.0
+    wet.refresh_grip()
+    var snowy := WHEEL_STATE.new()
+    snowy.surface = "road"
+    snowy.snow = 1.0
+    snowy.refresh_grip()
+    _assert_true(wet.grip < dry.grip * 0.80, "wet tarmac reduces tyre grip")
+    _assert_true(snowy.grip < wet.grip, "snow reduces tyre grip more than rain")
 
 func _test_service_restores_fuel_and_repairs_damage_over_time() -> void:
     var dynamics := VehicleDynamics.new()

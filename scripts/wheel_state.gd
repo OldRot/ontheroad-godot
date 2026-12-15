@@ -13,16 +13,13 @@ var slip := 0.0
 var contact := false
 var rolling_resistance := 0.012
 var distance := 0.0
+var wetness := 0.0
+var snow := 0.0
 
 func update(delta: float, wheel: VehicleWheel3D, detected_surface: String, vehicle_speed: float) -> void:
 	surface = SurfaceProfile.normalize(detected_surface)
 	contact = wheel.is_in_contact()
-	var base_grip := SurfaceProfile.get_grip(surface)
-	var pressure_factor := clampf(pressure / 2.4, 0.55, 1.10)
-	var wear_factor := clampf(1.0 - wear * 0.45, 0.35, 1.0)
-	var puncture_factor := 0.18 if punctured else 1.0
-	var mud_factor := clampf(1.0 - mud * 0.22, 0.45, 1.0)
-	grip = base_grip * pressure_factor * wear_factor * puncture_factor * mud_factor
+	refresh_grip()
 	rolling_resistance = SurfaceProfile.get_rolling_resistance(surface)
 	var skid := 1.0 - wheel.get_skidinfo()
 	slip = clampf(skid * clampf(absf(wheel.get_rpm()) / 30.0, 0.0, 1.0), 0.0, 1.0)
@@ -40,7 +37,37 @@ func update(delta: float, wheel: VehicleWheel3D, detected_surface: String, vehic
 		if pressure <= 0.05:
 			pressure = 0.0
 
-func apply_rain(delta: float, rain_amount: float, surface_name: String) -> void:
+func refresh_grip() -> void:
+	var base_grip := SurfaceProfile.get_grip(surface)
+	var pressure_factor := clampf(pressure / 2.4, 0.55, 1.10)
+	var wear_factor := clampf(1.0 - wear * 0.45, 0.35, 1.0)
+	var puncture_factor := 0.18 if punctured else 1.0
+	var mud_factor := clampf(1.0 - mud * 0.22, 0.45, 1.0)
+	# Wet tarmac loses the most grip, mud is already slippery, and standing water
+	# or snow cut grip on every surface.
+	var wet_factor := 1.0
+	match surface:
+		"road":
+			wet_factor = lerpf(1.0, 0.72, wetness)
+		"rock":
+			wet_factor = lerpf(1.0, 0.80, wetness)
+		"grass":
+			wet_factor = lerpf(1.0, 0.86, wetness)
+		"mud":
+			wet_factor = lerpf(1.0, 0.92, wetness)
+	wet_factor *= lerpf(1.0, 0.66, snow)
+	grip = base_grip * pressure_factor * wear_factor * puncture_factor * mud_factor * wet_factor
+
+func apply_rain(
+	delta: float,
+	rain_amount: float,
+	surface_name: String,
+	wetness_amount: float = 0.0,
+	snow_amount: float = 0.0
+) -> void:
+	wetness = clampf(wetness_amount, 0.0, 1.0)
+	snow = clampf(snow_amount, 0.0, 1.0)
+	refresh_grip()
 	if rain_amount <= 0.0 or surface_name == "road":
 		return
 	mud = clampf(mud + rain_amount * delta * (0.015 if surface_name == "mud" else 0.006), 0.0, 1.0)
@@ -69,4 +96,6 @@ func to_snapshot() -> Dictionary:
 		"contact": contact,
 		"rolling_resistance": rolling_resistance,
 		"distance": distance,
+		"wetness": wetness,
+		"snow": snow,
 	}
