@@ -151,10 +151,33 @@ func set_wheel_mud(wheel_index: int, mud: float) -> void:
 func _attach_accessory(scene: PackedScene, accessory_name: String, position: Vector3) -> void:
 	if scene == null:
 		return
-	var instance := scene.instantiate()
-	instance.name = accessory_name
-	instance.position = position
-	_high_body.add_child(instance)
+	for body in [_high_body, _lod_body]:
+		if body == null:
+			continue
+		var instance := scene.instantiate()
+		instance.name = accessory_name
+		instance.position = position
+		body.add_child(instance)
+		_apply_accessory_dirt(instance)
+
+func _apply_accessory_dirt(root: Node3D) -> void:
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh == null:
+			continue
+		var surface := mesh.get_surface_override_material(0)
+		if surface == null and mesh.mesh != null and mesh.mesh.get_surface_count() > 0:
+			surface = mesh.get_active_material(0)
+		if surface == null:
+			continue
+		var dirty := ShaderMaterial.new()
+		dirty.shader = DIRTY_SHADER
+		dirty.set_shader_parameter("base_color", surface.albedo_color)
+		dirty.set_shader_parameter("metallic", surface.metallic)
+		dirty.set_shader_parameter("roughness", surface.roughness)
+		dirty.set_shader_parameter("dirt_color", Color(0.19, 0.115, 0.055))
+		mesh.set_surface_override_material(0, dirty)
+		_dirty_materials.append(dirty)
 
 func get_doors() -> VehicleDoors:
 	return _doors
