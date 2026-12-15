@@ -2,18 +2,22 @@ extends Node3D
 
 const LAB_SCENE := "res://scenes/vehicle_lab.tscn"
 const WORLD_SCENE := "res://main.tscn"
+# Destek Ol: gercek bagis URL'i sabah buraya tek noktadan baglanacak (bosken "yakinda" paneli acilir).
+const SUPPORT_URL := ""
 
 const MENU_DESCRIPTIONS := {
 	"lab": "Fizik testi • telemetri • kontrollü parkur",
 	"world": "Serbest keşif • dinamik hava • 4 km dünya",
 	"help": "Kontroller ve oynanış bilgisi",
 	"settings": "Ses, grafik ve kamera ayarları",
+	"support": "Destek sayfası — yakında burada açılacak",
 	"quit": "Oyundan çık",
 }
 
 var _dim: ColorRect
 var _help_panel: PanelContainer
 var _settings_panel: PanelContainer
+var _support_panel: PanelContainer
 var _settings_sections: Array[VBoxContainer] = []
 var _settings_tab_buttons: Array[Button] = []
 var _settings_refreshers: Array[Callable] = []
@@ -93,6 +97,7 @@ func _build_ui() -> void:
 	_make_menu_item(menu, "AÇIK DÜNYA", "world")
 	_make_menu_item(menu, "NASIL OYNANIR", "help")
 	_make_menu_item(menu, "AYARLAR", "settings")
+	_make_menu_item(menu, "DESTEK OL", "support")
 	_make_menu_item(menu, "ÇIKIŞ", "quit")
 
 	_selection_bar = ColorRect.new()
@@ -203,6 +208,11 @@ func _on_menu_action(action: String) -> void:
 			_show_overlay(_help_panel)
 		"settings":
 			_show_overlay(_settings_panel)
+		"support":
+			if SUPPORT_URL.is_empty():
+				_show_overlay(_support_panel)
+			else:
+				OS.shell_open(SUPPORT_URL)
 		"reset_settings":
 			_on_reset_settings()
 		"quit":
@@ -213,6 +223,8 @@ func _on_menu_action(action: String) -> void:
 func _show_overlay(panel: PanelContainer) -> void:
 	_help_panel.visible = false
 	_settings_panel.visible = false
+	if _support_panel != null:
+		_support_panel.visible = false
 	_dim.visible = true
 	_dim.move_to_front()
 	panel.visible = true
@@ -224,6 +236,8 @@ func _hide_overlays() -> void:
 		_help_panel.visible = false
 	if _settings_panel != null:
 		_settings_panel.visible = false
+	if _support_panel != null:
+		_support_panel.visible = false
 	if _dim != null:
 		_dim.visible = false
 
@@ -256,7 +270,14 @@ func _build_overlays(layer: CanvasLayer) -> void:
 	_help_panel = help_column.get_parent().get_parent() as PanelContainer
 	UiTheme.make_label(help_column, "W / S           İleri / Geri (fren)\nA / D              Direksiyon\nFare               Kamera\nC                     Kokpit kamerası\nE                     Araca bin / in, kapı aç\nSpace           El freni\nX                      4WD / 2WD\nL                       Diferansiyel kilidi\nT                       Çekiş kontrolü\nB                       ABS\nK                      Sabit hız\nJ                       Farlar\nG                       Otomatik / manuel vites\nQ / Z             Vites küçült / büyüt\nH                      Onarım     •     F Yakıt\nV                      Hava durumu     •     R Araç sıfırla", 14, UiTheme.COLOR_TEXT)
 	_close_button(help_column)
+	_build_support_overlay(layer)
 	_build_settings_overlay(layer)
+
+func _build_support_overlay(layer: CanvasLayer) -> void:
+	var column := _overlay_panel(layer, "DESTEK OL")
+	_support_panel = column.get_parent().get_parent() as PanelContainer
+	UiTheme.make_label(column, "Destek sayfası yakında burada açılacak.\nGeliştirmeyi desteklemek istersen şimdilik GitHub üzerinden projeyi takip edebilirsin.\n(Bağış bağlantısı hazır olduğunda bu panelden açılacak.)", 14, UiTheme.COLOR_TEXT)
+	_close_button(column)
 
 # --- Ayarlar paneli -------------------------------------------------------
 
