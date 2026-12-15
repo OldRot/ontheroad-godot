@@ -470,6 +470,28 @@ func _build_cockpit() -> void:
 	emblem.position = Vector3(0.0, 0.0, -0.020)
 	emblem.material_override = chrome
 	_steering_spinner.add_child(emblem)
+	# Dashboard skeleton: a low shelf under the gauges and screens, plus a
+	# steering column linking the wheel to it. Visual only, no logic.
+	var dashboard := MeshInstance3D.new()
+	dashboard.name = "Dashboard"
+	var dashboard_mesh := BoxMesh.new()
+	dashboard_mesh.size = Vector3(1.15, 0.10, 0.34)
+	dashboard.mesh = dashboard_mesh
+	dashboard.position = Vector3(0.0, 0.56, 1.22)
+	dashboard.rotation.x = 0.42
+	dashboard.material_override = plastic
+	_visual.add_child(dashboard)
+	var steering_column := MeshInstance3D.new()
+	steering_column.name = "SteeringColumn"
+	var steering_column_mesh := CylinderMesh.new()
+	steering_column_mesh.top_radius = 0.035
+	steering_column_mesh.bottom_radius = 0.05
+	steering_column_mesh.height = 0.32
+	steering_column.mesh = steering_column_mesh
+	steering_column.position = Vector3(-0.55, 0.62, 1.08)
+	steering_column.rotation.x = 0.95
+	steering_column.material_override = plastic
+	_visual.add_child(steering_column)
 	_build_gauge_cluster(plastic, chrome)
 	var screen_frame := MeshInstance3D.new()
 	var screen_frame_mesh := BoxMesh.new()

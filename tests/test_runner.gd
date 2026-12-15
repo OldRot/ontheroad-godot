@@ -319,6 +319,10 @@ func _run_tests() -> void:
 		vehicle.steering = 0.4
 		await process_frame
 		_assert_true(steering_spinner != null and is_equal_approx(steering_spinner.rotation.z, -0.4 * 2.4), "steering wheel turns with the steering angle")
+		var dashboard_skeleton := vehicle.get_node_or_null("VehicleVisual/Dashboard") as MeshInstance3D
+		_assert_true(dashboard_skeleton != null, "cockpit dashboard skeleton exists")
+		var steering_column := vehicle.get_node_or_null("VehicleVisual/SteeringColumn") as MeshInstance3D
+		_assert_true(steering_column != null, "cockpit steering column exists")
 		vehicle.steering = 0.0
 		await create_timer(0.45).timeout
 		_assert_true(driver_camera != null and driver_camera.current, "cockpit entry settles on the driver camera")
