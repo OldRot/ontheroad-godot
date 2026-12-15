@@ -59,6 +59,8 @@ Ağır, hafifçe kayan bir SUV'un; inanılır süspansiyon, çekiş kaybı ve ar
 | `L` | Diferansiyel kilidi |
 | `T` | Çekiş kontrolü |
 | `B` | ABS |
+| `K` | Sabit hız (cruise) |
+| `J` | Farlar |
 | `G` | Otomatik / Manuel vites |
 | `Q / Z` | Vites küçült / büyüt |
 | `V` | Hava durumu (açık dünyada) |
@@ -146,7 +148,7 @@ Araç, Blender 5.3 üzerinde prosedürel olarak üretilir (kaynak: `tools/source
 
 ## Yol haritası
 
-- [ ] Oyuncu playtest'i ile keep/kill/retune kararı (`BRIEF.md`)
+- [ ] Oyuncu playtest'i ile keep/kill/retune kararı (`BRIEF.md`) — kontrol listesi: [`plan/playtest-10.md`](plan/playtest-10.md)
 - [ ] Kokpit iç mekân detayları (gösterge paneli, iç ayna yansıması)
 - [x] Export preset'leri (Windows doğrulandı, Android hazır) ve mobil dokunmatik kontroller
 - [ ] Açık dünyaya ek içerik (rotalar, hava çeşitliliği)

@@ -54,6 +54,8 @@ Bu liste prototipte uygulanmış geliştirme maddelerini tek kaynakta gösterir.
 - `L`: Diferansiyel kilidi
 - `T`: Çekiş kontrolü
 - `B`: ABS
+- `K`: Sabit hız (cruise)
+- `J`: Farlar
 - `G`: Otomatik / manuel şanzıman
 - `Q / Z`: Vites küçült / büyüt
 - `H`: Onar

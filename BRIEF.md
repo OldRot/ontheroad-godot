@@ -31,4 +31,4 @@ EVIDENCE (2026-12-13):
 - A daylight laboratory capture (`tests/vehicle_lab.png`) was visually inspected: SUV, single terrain system and HUD telemetry are visible with no overlapping-terrain artifact.
 - Tester controls: WASD/arrows to drive, Space handbrake, R reset, X drive mode, L diff lock, T traction control, B ABS, G/H/F/Q/Z gearbox and service keys (see `assets/mechanics-development.md`).
 
-RESULT: pending player playtest — the keep/kill/retune verdict must come from an uncoached driver session in the vehicle laboratory, not from automated tests.
+RESULT: pending player playtest — the keep/kill/retune verdict must come from an uncoached driver session in the vehicle laboratory, not from automated tests. Run it with the short checklist in `plan/playtest-10.md` and write the verdict here.
