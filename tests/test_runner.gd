@@ -96,6 +96,11 @@ func _run_tests() -> void:
 		_assert_true(str(weather_snapshot.get("weather", "")) == "rain", "rain weather can be selected")
 		_assert_true(float(weather_snapshot.get("wetness", 0.0)) > 0.5, "rain wets the environment")
 		_assert_true(float(weather_snapshot.get("rain", 0.0)) > 0.5, "rain precipitation becomes active")
+		var puddles := weather_system.get_node_or_null("Puddles")
+		_assert_true(puddles != null and puddles.get_child_count() >= 4, "rain puddle set exists")
+		if puddles != null and puddles.get_child_count() > 0:
+			var puddle := puddles.get_child(0) as MeshInstance3D
+			_assert_true(puddle != null and puddle.visible, "rain puddles become visible when wet")
 		_assert_true(weather_system.get_node_or_null("RainParticles") != null, "rain particle system exists")
 		_assert_true(weather_system.get_node_or_null("SnowParticles") != null, "snow particle system exists")
 		weather_system.call("set_weather", "fog")

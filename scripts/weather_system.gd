@@ -49,6 +49,7 @@ var _snow: CPUParticles3D
 var _atmospheric_fog: CPUParticles3D
 var _atmospheric_fog_material: StandardMaterial3D
 var _fog_bank: MeshInstance3D
+var _puddles: Array[MeshInstance3D] = []
 var _rain_material: StandardMaterial3D
 var _snow_material: StandardMaterial3D
 var _surface_materials: Array[ShaderMaterial] = []
@@ -67,6 +68,7 @@ func _ready() -> void:
 	_build_precipitation()
 	_build_atmospheric_fog()
 	_build_fog_bank()
+	_build_puddles()
 	_apply_weather("sunny", true)
 
 func _process(delta: float) -> void:
@@ -78,6 +80,12 @@ func _process(delta: float) -> void:
 	fog_density = lerpf(fog_density, target_fog_density, blend)
 	atmospheric_fog_strength = lerpf(atmospheric_fog_strength, target_atmospheric_fog_strength, blend)
 	wind_strength = lerpf(wind_strength, target_wind_strength, blend)
+	var puddle_visible := wetness > 0.35
+	for puddle in _puddles:
+		puddle.visible = puddle_visible
+		var puddle_material := puddle.material_override as StandardMaterial3D
+		if puddle_material != null:
+			puddle_material.albedo_color.a = clampf((wetness - 0.35) * 1.2, 0.0, 0.6)
 	_apply_atmosphere()
 	_apply_precipitation()
 	_apply_surface_wetness()
@@ -359,6 +367,37 @@ func _build_atmospheric_fog() -> void:
 	_atmospheric_fog.mesh = fog_mesh
 	_atmospheric_fog.emitting = false
 	add_child(_atmospheric_fog)
+
+func _build_puddles() -> void:
+	var root := Node3D.new()
+	root.name = "Puddles"
+	add_child(root)
+	var positions := [
+		Vector3(0.0, 0.05, 0.0),
+		Vector3(5.0, 0.05, 3.0),
+		Vector3(-4.0, 0.05, -2.0),
+		Vector3(8.0, 0.05, -5.0),
+		Vector3(-6.0, 0.05, 6.0),
+		Vector3(2.0, 0.05, -8.0),
+	]
+	for i in range(positions.size()):
+		var puddle := MeshInstance3D.new()
+		puddle.name = "Puddle_%d" % i
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(2.2, 0.02, 1.4)
+		puddle.mesh = mesh
+		puddle.position = positions[i]
+		var material := StandardMaterial3D.new()
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.albedo_color = Color(0.18, 0.22, 0.30, 0.55)
+		material.metallic = 0.6
+		material.roughness = 0.05
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		puddle.material_override = material
+		puddle.visible = false
+		root.add_child(puddle)
+		_puddles.append(puddle)
 
 func _build_fog_bank() -> void:
 	_fog_bank = MeshInstance3D.new()
