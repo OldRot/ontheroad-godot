@@ -470,6 +470,24 @@ func _build_cockpit() -> void:
 	emblem.position = Vector3(0.0, 0.0, -0.020)
 	emblem.material_override = chrome
 	_steering_spinner.add_child(emblem)
+	# Rear-view mirror: a small reflective panel at the top of the windshield,
+	# so the driver camera has a cockpit reference point.
+	var mirror_mat := StandardMaterial3D.new()
+	mirror_mat.albedo_color = Color(0.18, 0.22, 0.28)
+	mirror_mat.metallic = 0.6
+	mirror_mat.roughness = 0.15
+	mirror_mat.emission_enabled = true
+	mirror_mat.emission = Color(0.12, 0.16, 0.22)
+	mirror_mat.emission_energy_multiplier = 0.3
+	var rear_mirror := MeshInstance3D.new()
+	rear_mirror.name = "RearViewMirror"
+	var rear_mirror_mesh := BoxMesh.new()
+	rear_mirror_mesh.size = Vector3(0.26, 0.06, 0.02)
+	rear_mirror.mesh = rear_mirror_mesh
+	rear_mirror.position = Vector3(0.0, 1.18, 0.95)
+	rear_mirror.rotation.x = 0.35
+	rear_mirror.material_override = mirror_mat
+	_visual.add_child(rear_mirror)
 	# Dashboard skeleton: a low shelf under the gauges and screens, plus a
 	# steering column linking the wheel to it. Visual only, no logic.
 	var dashboard := MeshInstance3D.new()

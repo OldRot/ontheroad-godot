@@ -323,6 +323,8 @@ func _run_tests() -> void:
 		_assert_true(dashboard_skeleton != null, "cockpit dashboard skeleton exists")
 		var steering_column := vehicle.get_node_or_null("VehicleVisual/SteeringColumn") as MeshInstance3D
 		_assert_true(steering_column != null, "cockpit steering column exists")
+		var rear_mirror := vehicle.get_node_or_null("VehicleVisual/RearViewMirror") as MeshInstance3D
+		_assert_true(rear_mirror != null, "cockpit rear-view mirror exists")
 		vehicle.steering = 0.0
 		await create_timer(0.45).timeout
 		_assert_true(driver_camera != null and driver_camera.current, "cockpit entry settles on the driver camera")
