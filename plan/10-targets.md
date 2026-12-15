@@ -11,7 +11,7 @@ Motor, lastik, telemetri gibi **derin detaylar yalnızca laboratuvara / admin g�
 | 4 | Grafik: zeminde çim tutamları ve doğal dağılım (lab + açık dünya) | Grafik | Bu tur |
 | 5 | Mekanik: Sabit hız (cruise control, K) — detay HUD'da yalnızca göstergede | Mekanik | Bu tur |
 | 6 | Mekanik: Farlar (J) — gerçek spot ışıklar, gece/tünel kullanımı | Mekanik | Bu tur |
-| 7 | 1. şahıs kokpit kamerası + dönen direksiyon (önceki tur) | Mekanik / Kamera | ✅ |
+| 7 | 1. şahıs kokpit kamerası + dönen direksiyon (önceki tur; bu tur kamera geçişi yumuşatıldı) | Mekanik / Kamera | ✅ |
 | 8 | Servis noktaları: kamp + istasyonda yakıt/onarım (önceki tur) | Mekanik | ✅ |
 | 9 | Dokunmatik sürüş kontrolleri (önceki tur) | Kontrol | ✅ |
 | 10 | Oyuncu testi ile keep/kill kararı (BRIEF) + export preset'leri | Doğrulama / Yayın | Kısmen: Windows preset + build doğrulandı (OT.exe 104 MB + OT.pck 2,8 MB, 2026-12-14); playtest kontrol listesi hazır (`plan/playtest-10.md`), oturum insan bekliyor; Android preset'i hazır, APK için Gradle indirmesi gerekir (>10 MB sınırı) |

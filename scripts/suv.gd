@@ -10,6 +10,9 @@ const RESET_DELAY := 0.65
 const WHEEL_PHYSICS_RADIUS := 0.66
 const WHEEL_VISUAL_RADIUS := 0.69
 const CONTACT_SHADOW_MAX_GAP := 0.40
+const DRIVER_CAMERA_POSITION := Vector3(-0.55, 1.10, 0.74)
+const COCKPIT_FOV := 82.0
+const CAMERA_TRANSITION_TIME := 0.32
 
 var _spawn_transform: Transform3D
 var _reset_timer := 0.0
@@ -33,6 +36,10 @@ var _occupant_seat := ""
 var _fp_camera: Camera3D
 var _steering_spinner: Node3D
 var _first_person := false
+var _camera_transition := 1.0
+var _camera_transition_from := Transform3D.IDENTITY
+var _camera_transition_from_fov := COCKPIT_FOV
+var _camera_transition_to_cockpit := true
 var _headlights_on := false
 var _headlight_spots: Array[SpotLight3D] = []
 var _speed_needle: Node3D
@@ -340,10 +347,44 @@ func _process(delta: float) -> void:
 	if _steering_spinner != null:
 		_steering_spinner.rotation.z = -steering * 2.4
 	_update_gauges()
-	if _fp_camera != null:
-		# Yaw flips vs chase orbit (mouse right looks right); pitch keeps the
-		# chase sign with a wider FP range so up/down look natural in cockpit.
-		_fp_camera.rotation = Vector3(clampf(_camera_pitch * 1.4 + 0.30, -0.45, 0.45), PI + _camera_yaw, 0.0)
+	_update_driver_camera(delta)
+
+func _cockpit_local_transform() -> Transform3D:
+	# Yaw flips vs chase orbit (mouse right looks right); pitch keeps the
+	# chase sign with a wider FP range so up/down look natural in cockpit.
+	var cockpit_rotation := Vector3(clampf(_camera_pitch * 1.4 + 0.30, -0.45, 0.45), PI + _camera_yaw, 0.0)
+	return Transform3D(Basis.from_euler(cockpit_rotation), DRIVER_CAMERA_POSITION)
+
+func _get_chase_camera() -> Camera3D:
+	return get_tree().get_first_node_in_group("vehicle_camera") as Camera3D
+
+func _update_driver_camera(delta: float) -> void:
+	if _fp_camera == null:
+		return
+	if _steering_spinner != null:
+		_steering_spinner.rotation.z = -steering * 2.4
+	if _camera_transition >= 1.0:
+		_fp_camera.transform = _cockpit_local_transform()
+		return
+	var chase := _get_chase_camera()
+	var cockpit_global := _fp_camera.get_parent_node_3d().global_transform * _cockpit_local_transform()
+	var target := cockpit_global
+	var target_fov := COCKPIT_FOV
+	if not _camera_transition_to_cockpit:
+		if chase != null:
+			target = chase.global_transform
+			target_fov = chase.fov
+	_camera_transition = minf(_camera_transition + delta / CAMERA_TRANSITION_TIME, 1.0)
+	var eased := smoothstep(0.0, 1.0, _camera_transition)
+	_fp_camera.global_transform = _camera_transition_from.interpolate_with(target, eased)
+	_fp_camera.fov = lerpf(_camera_transition_from_fov, target_fov, eased)
+	if _camera_transition >= 1.0 and not _camera_transition_to_cockpit:
+		_fp_camera.current = false
+		if chase != null:
+			chase.current = true
+
+func is_camera_transitioning() -> bool:
+	return _camera_transition < 1.0
 
 func _build_cockpit() -> void:
 	var glb_wheel := _visual.find_child("SteeringWheel", true, false) as Node3D
@@ -606,11 +647,11 @@ func _build_cockpit() -> void:
 	_build_wipers(plastic, chrome)
 	_fp_camera = Camera3D.new()
 	_fp_camera.name = "DriverCamera"
-	_fp_camera.position = Vector3(-0.55, 1.10, 0.74)
+	_fp_camera.position = DRIVER_CAMERA_POSITION
 	_fp_camera.rotation.y = PI
 	_fp_camera.near = 0.05
 	_fp_camera.far = 2500.0
-	_fp_camera.fov = 82.0
+	_fp_camera.fov = COCKPIT_FOV
 	_fp_camera.current = false
 	add_child(_fp_camera)
 
@@ -942,17 +983,29 @@ func set_headlights(on: bool) -> void:
 	for spot in _headlight_spots:
 		spot.visible = on
 
-func set_first_person(on: bool) -> void:
+func set_first_person(on: bool, immediate := false) -> void:
 	_first_person = on
 	if _fp_camera == null:
 		return
+	if immediate:
+		_camera_transition = 1.0
+		_fp_camera.current = on
+		if not on:
+			var instant_chase := _get_chase_camera()
+			if instant_chase != null:
+				instant_chase.current = true
+		return
 	if on:
+		var chase := _get_chase_camera()
+		_camera_transition_from = chase.global_transform if chase != null else _fp_camera.get_parent_node_3d().global_transform * _cockpit_local_transform()
+		_camera_transition_from_fov = chase.fov if chase != null else COCKPIT_FOV
+		_camera_transition_to_cockpit = true
 		_fp_camera.current = true
 	else:
-		_fp_camera.current = false
-		var chase := get_tree().get_first_node_in_group("vehicle_camera") as Camera3D
-		if chase != null:
-			chase.current = true
+		_camera_transition_from = _fp_camera.global_transform
+		_camera_transition_from_fov = _fp_camera.fov
+		_camera_transition_to_cockpit = false
+	_camera_transition = 0.0
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_camera") and _has_driver():
@@ -1000,7 +1053,7 @@ func set_occupant(occupant: Node3D, seat_door: String) -> void:
 func clear_occupant() -> void:
 	_occupant = null
 	_occupant_seat = ""
-	set_first_person(false)
+	set_first_person(false, true)
 
 func has_occupant() -> bool:
 	return _occupant != null

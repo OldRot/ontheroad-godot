@@ -314,12 +314,20 @@ func _run_tests() -> void:
 		vehicle.call("set_first_person", true)
 		await process_frame
 		_assert_true(driver_camera != null and driver_camera.current, "first-person mode activates the driver camera")
+		_assert_true(bool(vehicle.call("is_camera_transitioning")), "cockpit entry eases instead of cutting")
 		var steering_spinner := vehicle.get_node_or_null("VehicleVisual/SteeringPivot/SteeringSpinner") as Node3D
 		vehicle.steering = 0.4
 		await process_frame
 		_assert_true(steering_spinner != null and is_equal_approx(steering_spinner.rotation.z, -0.4 * 2.4), "steering wheel turns with the steering angle")
 		vehicle.steering = 0.0
+		await create_timer(0.45).timeout
+		_assert_true(driver_camera != null and driver_camera.current, "cockpit entry settles on the driver camera")
+		_assert_true(not bool(vehicle.call("is_camera_transitioning")), "cockpit entry transition ends")
 		vehicle.call("set_first_person", false)
+		await process_frame
+		_assert_true(driver_camera != null and driver_camera.current, "cockpit exit keeps the driver camera while it eases out")
+		await create_timer(0.45).timeout
+		_assert_true(driver_camera != null and not driver_camera.current, "cockpit exit releases the driver camera")
 		vehicle.call("set_headlights", true)
 		mode_snapshot = vehicle.call("get_mechanics_snapshot")
 		_assert_true(bool(mode_snapshot.get("headlights", false)), "headlights state toggles on")
